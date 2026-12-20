@@ -19,6 +19,7 @@ def build_html_report(
     results: list[dict[str, Any]],
     spec_changes: dict[str, int] | None = None,
     regression_comparisons: list[dict[str, Any]] | None = None,
+    findings: list[dict[str, Any]] | None = None,
 ) -> str:
     """Build a complete HTML report string.
 
@@ -26,6 +27,10 @@ def build_html_report(
         endpoint, method, category, description, expected_status,
         actual_status, passed, response_time_ms, error_details,
         classification (optional: regression classification)
+
+    Each finding dict should have keys:
+        category, severity, endpoint, method, status,
+        evidence, reproduction_steps
     """
     failed_count = failed
     passed_count = passed
@@ -33,10 +38,12 @@ def build_html_report(
 
     spec_changes = spec_changes or {"added": 0, "removed": 0, "changed": 0}
     regression_comparisons = regression_comparisons or []
+    findings = findings or []
 
     rows = _build_table_rows(results)
     regression_html = _build_regression_html(regression_comparisons)
     spec_change_html = _build_spec_change_html(spec_changes)
+    security_html = _build_security_html(findings)
 
     html = f"""<!DOCTYPE html>
 <html lang="en">
@@ -84,6 +91,27 @@ def build_html_report(
   a:hover {{ text-decoration: underline; }}
   ul {{ margin: 0.5rem 0; padding-left: 1.5rem; }}
   li {{ margin: 0.25rem 0; }}
+  .finding-table {{ width: 100%; border-collapse: collapse; margin-top: 1rem; }}
+  .finding-table th {{
+      text-align: left;
+      font-size: 0.875rem;
+      color: #6b7280;
+      border-bottom: 2px solid #e5e7eb;
+      padding: 0.5rem;
+  }}
+  .finding-table td {{
+      font-size: 0.875rem;
+      border-bottom: 1px solid #e5e7eb;
+      padding: 0.5rem;
+      vertical-align: top;
+  }}
+  .severity-critical {{ color: #7f1d1d; }}
+  .severity-high {{ color: #b91c1c; }}
+  .severity-medium {{ color: #b45309; }}
+  .severity-low {{ color: #15803d; }}
+  .status-confirmed {{ color: #b91c1c; }}
+  .status-unconfirmed {{ color: #b45309; }}
+  .status-flaky {{ color: #ca8a04; }}
 </style>
 </head>
 <body>
@@ -125,6 +153,7 @@ def build_html_report(
 
   {spec_change_html}
   {regression_html}
+  {security_html}
 
   <table>
     <thead>
@@ -226,3 +255,84 @@ def _build_spec_change_html(spec_changes: dict[str, int]) -> str:
         html += f"<li>Endpoints changed: {spec_changes['changed']}</li>"
     html += "</ul>"
     return html
+
+
+def _build_security_html(findings: list[dict[str, Any]]) -> str:
+    """Build security findings section of the HTML report.
+
+    Confirmed findings are listed first (by severity), then unconfirmed
+    candidates separately. Evidence is redacted (no raw credentials).
+    """
+    if not findings:
+        return ""
+
+    confirmed = [f for f in findings if f.get("status") == "confirmed"]
+    unconfirmed = [f for f in findings if f.get("status") in ("unconfirmed", "flaky")]
+
+    if not confirmed and not unconfirmed:
+        return ""
+
+    html = "<h2>Security Findings</h2>"
+
+    if confirmed:
+        # Group by severity
+        sev_order = ["critical", "high", "medium", "low"]
+        for sev in sev_order:
+            sev_findings = [f for f in confirmed if f.get("severity", "").lower() == sev]
+            if not sev_findings:
+                continue
+            html += f"<h3>Confirmed — {sev.capitalize()} ({len(sev_findings)})</h3>"
+            html += '<table class="finding-table"><thead><tr>'
+            html += "<th>Category</th><th>Endpoint</th><th>Method</th><th>Status</th>"
+            html += "<th>Evidence</th><th>Reproduction</th></tr></thead><tbody>"
+            for f in sev_findings:
+                evidence = _short_evidence(f.get("evidence", ""))
+                html += (
+                    f"<tr><td>{f.get('category', '')}</td>"
+                    f"<td><span class='mono'>{f.get('method', '')} "
+                    f"{f.get('endpoint', '')}</span></td>"
+                    f"<td class='severity-{sev}'>{sev}</td>"
+                    f"<td class='status-confirmed'>Confirmed</td>"
+                    f"<td>{evidence}</td>"
+                    f"<td>{_short_text(f.get('reproduction_steps', ''))}</td></tr>"
+                )
+            html += "</tbody></table>"
+
+    if unconfirmed:
+        html += "<h3>Unconfirmed Candidates</h3>"
+        html += '<table class="finding-table"><thead><tr>'
+        html += "<th>Category</th><th>Endpoint</th><th>Method</th><th>Status</th>"
+        html += "<th>Evidence</th></tr></thead><tbody>"
+        for f in unconfirmed:
+            evidence = _short_evidence(f.get("evidence", ""))
+            status_class = "status-flaky" if f.get("status") == "flaky" else "status-unconfirmed"
+            sev_val = f.get("severity", "medium").lower()
+            html += (
+                f"<tr><td>{f.get('category', '')}</td>"
+                f"<td><span class='mono'>{f.get('method', '')} "
+                f"{f.get('endpoint', '')}</span></td>"
+                f"<td class='severity-{sev_val}'>{f.get('severity', '')}</td>"
+                f"<td class='{status_class}'>{f.get('status', '')}</td>"
+                f"<td>{evidence}</td></tr>"
+            )
+        html += "</tbody></table>"
+        html += (
+            "<p><em>Unconfirmed candidates did not reproduce on every replay "
+            "and are not treated as confirmed findings.</em></p>"
+        )
+
+    return html
+
+
+def _short_evidence(evidence: str) -> str:
+    """Truncate evidence for display (already redacted)."""
+    if not evidence:
+        return "—"
+    return evidence[:200] + ("…" if len(evidence) > 200 else "")
+
+
+def _short_text(text: str) -> str:
+    """Truncate reproduction steps for display."""
+    if not text:
+        return "—"
+    return text[:150] + ("…" if len(text) > 150 else "")

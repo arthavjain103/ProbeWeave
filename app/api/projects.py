@@ -15,12 +15,14 @@ router = APIRouter(prefix="/projects", tags=["projects"])
 class ProjectCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=255)
     base_url: str = Field(..., min_length=1, max_length=500)
+    authorized: bool = Field(default=False)
 
 
 class ProjectOut(BaseModel):
     id: int
     name: str
     base_url: str
+    authorized: bool
 
     model_config = {"from_attributes": True}
 

@@ -14,7 +14,17 @@ from app.core.database import Base
 from app.main import create_app
 
 # Import all models so Base.metadata is populated for create_all().
-from app.models import api_spec, endpoint, project, run, run_result, test_case, user  # noqa: F401
+from app.models import (  # noqa: F401
+    api_spec,
+    endpoint,
+    finding,
+    project,
+    run,
+    run_result,
+    test_case,
+    test_identity,
+    user,
+)
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import sessionmaker

@@ -11,7 +11,7 @@ tokens — they are redacted before storage.
 # SECURITY-REVIEW: handles findings that may contain redacted evidence.
 """
 
-from sqlalchemy import ForeignKey, Integer, String, Text
+from sqlalchemy import ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, CreatedAt, IntPK, UpdatedAt
@@ -24,9 +24,7 @@ class Finding(Base):
 
     id: Mapped[IntPK]
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), nullable=False)
-    run_id: Mapped[int | None] = mapped_column(
-        ForeignKey("runs.id"), nullable=True
-    )
+    run_id: Mapped[int | None] = mapped_column(ForeignKey("runs.id"), nullable=True)
     # OWASP API Security Top 10 category name.
     category: Mapped[str] = mapped_column(String(100), nullable=False)
     # low | medium | high | critical

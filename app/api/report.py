@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_session
+from app.models.finding import Finding
 from app.models.project import Project
 from app.models.run import Run
 from app.models.run_result import RunResult
@@ -63,6 +64,23 @@ async def get_run_report(
         if r.get("classification")
     ]
 
+    # Load security findings for this run (confirmed + unconfirmed)
+    findings_result = await session.execute(select(Finding).where(Finding.run_id == run_id))
+    findings = list(findings_result.scalars().all())
+
+    finding_dicts = [
+        {
+            "category": f.category,
+            "severity": f.severity,
+            "endpoint": f.endpoint,
+            "method": f.method,
+            "status": f.status,
+            "evidence": f.evidence or "",
+            "reproduction_steps": f.reproduction_steps or "",
+        }
+        for f in findings
+    ]
+
     html = build_html_report(
         project_name=project.name,
         run_id=run.id,
@@ -75,5 +93,6 @@ async def get_run_report(
         p95_response_time_ms=run.p95_response_time_ms,
         results=result_dicts,
         regression_comparisons=regression_comparisons,
+        findings=finding_dicts,
     )
     return HTMLResponse(content=html)
