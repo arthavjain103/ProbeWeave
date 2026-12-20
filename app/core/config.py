@@ -45,6 +45,12 @@ class Settings(BaseSettings):
     # Safety: bounded concurrency.
     max_concurrency: int = 10
 
+    # Security: key for encrypting stored test identity credentials (Fernet).
+    encryption_key: str = ""
+
+    # Security: demo API fixed mode (no seeded flaws) for false-positive testing.
+    demo_fixed_mode: bool = False
+
     model_config = {
         "env_file": ".env",
         "env_file_encoding": "utf-8",

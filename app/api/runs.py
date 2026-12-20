@@ -251,20 +251,7 @@ async def compare_run(
         curr_passed = curr.passed if curr else False
         prev_passed = prev.passed if prev else None
 
-        if curr is None:
-            classification = "removed"
-        elif prev is None:
-            classification = "new"
-        elif curr_passed and prev_passed:
-            classification = "still passing"
-        elif (not curr_passed) and (not prev_passed):
-            classification = "still failing"
-        elif curr_passed and (not prev_passed):
-            classification = "newly fixed"
-        elif (not curr_passed) and prev_passed:
-            classification = "newly failing"
-        else:
-            classification = "unknown"
+        classification = _classify_comparison(curr, prev, curr_passed, prev_passed)
 
         # Override with stored classification if available (from regress run)
         if curr and curr.classification:
@@ -437,47 +424,19 @@ async def _execute_regress_run(
 
         async with httpx.AsyncClient(limits=limits) as client:
             for tc, tc_dict in zip(test_cases, tc_dicts, strict=False):
-                # Safety checks per test case
-                require_host_allowed(project.base_url)
-                require_method_allowed((tc_dict["request_data"] or {}).get("method", "GET"))
-
-                prev_passed = prev_results.get(tc.id)
-                prev_was_passed = prev_passed.passed if prev_passed else None
-
                 start = time.monotonic()
-                try:
-                    result = await run_test_case(
-                        client=client,
-                        base_url=project.base_url,
-                        test_case=tc_dict,
-                        semaphore=semaphore,
-                        timeout=float(settings.request_timeout),
-                        max_response_size=settings.max_response_size,
-                    )
-                except Exception as exc:  # pragma: no cover - defensive
-                    result = {
-                        "passed": False,
-                        "actual_status": None,
-                        "actual_body": None,
-                        "response_time_ms": None,
-                        "error_details": str(exc),
-                    }
-
-                # Flaky detection: failed now but passed before → retry once
-                classification = _classify(result.get("passed", False), prev_was_passed)
-                if not result.get("passed") and prev_was_passed is True:
-                    retry = await run_test_case(
-                        client=client,
-                        base_url=project.base_url,
-                        test_case=tc_dict,
-                        semaphore=semaphore,
-                        timeout=float(settings.request_timeout),
-                        max_response_size=settings.max_response_size,
-                    )
-                    if retry.get("passed"):
-                        result = retry
-                        classification = "flaky"
-                        flaky += 1
+                result, classification, was_flaky = await _execute_single_case(
+                    client=client,
+                    project=project,
+                    tc=tc,
+                    tc_dict=tc_dict,
+                    prev_was_passed=prev_results.get(tc.id),
+                    semaphore=semaphore,
+                    timeout=float(settings.request_timeout),
+                    max_response_size=settings.max_response_size,
+                )
+                if was_flaky:
+                    flaky += 1
 
                 elapsed_ms = (time.monotonic() - start) * 1000
                 if result.get("response_time_ms") is None:
@@ -536,6 +495,20 @@ def _classify(curr_passed: bool, prev_passed: bool | None) -> str:
     return "newly failing"
 
 
+def _classify_comparison(
+    curr: RunResult | None,
+    prev: RunResult | None,
+    curr_passed: bool,
+    prev_passed: bool | None,
+) -> str:
+    """Classify a comparison between current and previous run results."""
+    if curr is None:
+        return "removed"
+    if prev is None:
+        return "new"
+    return _classify(curr_passed, prev_passed)
+
+
 def _p95(values: list[float]) -> float | None:
     """Return the P95 of a list of response times."""
     if not values:
@@ -544,3 +517,59 @@ def _p95(values: list[float]) -> float | None:
     rank = int(0.95 * len(sorted_vals))
     idx = min(rank, len(sorted_vals) - 1)
     return sorted_vals[idx]
+
+
+async def _execute_single_case(
+    client: httpx.AsyncClient,
+    project: Project,
+    tc: TestCase,
+    tc_dict: dict,
+    prev_was_passed: bool | None,
+    semaphore: asyncio.Semaphore,
+    timeout: float,
+    max_response_size: int,
+) -> tuple[dict, str, bool]:
+    """Execute a single test case with safety checks, flaky retry, and classification.
+
+    Returns (result_dict, classification, was_flaky).
+    """
+    # Safety checks per test case
+    require_host_allowed(project.base_url)
+    require_method_allowed((tc_dict["request_data"] or {}).get("method", "GET"))
+
+    try:
+        result = await run_test_case(
+            client=client,
+            base_url=project.base_url,
+            test_case=tc_dict,
+            semaphore=semaphore,
+            timeout=timeout,
+            max_response_size=max_response_size,
+        )
+    except Exception as exc:  # pragma: no cover - defensive
+        result = {
+            "passed": False,
+            "actual_status": None,
+            "actual_body": None,
+            "response_time_ms": None,
+            "error_details": str(exc),
+        }
+
+    # Classify, then flaky retry if needed
+    classification = _classify(result.get("passed", False), prev_was_passed)
+    was_flaky = False
+    if not result.get("passed") and prev_was_passed is True:
+        retry = await run_test_case(
+            client=client,
+            base_url=project.base_url,
+            test_case=tc_dict,
+            semaphore=semaphore,
+            timeout=timeout,
+            max_response_size=max_response_size,
+        )
+        if retry.get("passed"):
+            result = retry
+            classification = "flaky"
+            was_flaky = True
+
+    return result, classification, was_flaky

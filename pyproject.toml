@@ -13,6 +13,9 @@ dependencies = [
     "pydantic-settings>=2.2.1",
     "python-dotenv>=1.0.0",
     "pyyaml>=6.0.1",
+    # Fernet symmetric encryption for encrypting stored test identity credentials.
+    # No stdlib equivalent exists for symmetric encryption at rest.
+    "cryptography>=48.0.0",
 ]
 
 [project.optional-dependencies]

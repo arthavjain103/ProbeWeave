@@ -5,7 +5,8 @@ API Sentinel reads an OpenAPI spec, generates deterministic test cases,
 runs them against an API, and produces a report. Phase 1 MVP covers spec
 upload, parsing, positive/negative/response-check generation, an HTTPX
 execution engine with safety limits, an HTML report, a demo API, and CI.
-Phase 2 will add boundary tests, regression runs, and run history.
+Phase 2 adds boundary test generation, spec versioning and change
+detection, regression runs, and run history.
 
 ## Stack
 - Python 3.12
@@ -36,16 +37,19 @@ Phase 2 will add boundary tests, regression runs, and run history.
     base.py         # IntPK, CreatedAt, UpdatedAt annotations
     user.py         # placeholder user
     project.py      # name, base_url
-    api_spec.py     # raw uploaded spec + content_hash
+    api_spec.py     # raw uploaded spec + content_hash + version + parent_spec_id
     endpoint.py     # parsed endpoint + JSON columns (params, schemas)
     test_case.py    # generated test case
     run.py          # test run summary
-    run_result.py   # per-test result
+    run_result.py   # per-test result (+ regression classification)
   /services
     spec_parser.py  # OpenAPI 3.0 JSON/YAML -> endpoints
-    test_generator.py  # deterministic positive/negative/response_check
+    test_generator.py  # deterministic positive/negative/response_check/boundary
+    boundary_generator.py  # boundary test generation (strings/numbers/arrays/enums)
     runner.py       # HTTPX execution with safety guardrails
-    reporter.py     # HTML report builder
+    reporter.py     # HTML report builder (regression section, spec changes, P95)
+    spec_diff.py    # spec version diffing (added/removed/changed endpoints)
+    runs.py         # regression run execution + classification (no separate regress.py)
   /demo
     main.py         # demo FastAPI app (GET/POST endpoints for tests)
 /tests              # pytest tests
@@ -118,11 +122,11 @@ ruff format app tests
 1. Plan first: file-by-file plan, wait for OK before writing code.
 2. Tests first, then code.
 3. Small incremental changes; run `ruff check` + `pytest` after each.
-4. Phase 1 is complete — do not add Phase 2 features without approval.
+4. Phase 2 is complete — do not start Phase 3 (security checks) without
+   approval.
 5. Later rule: every security finding must be verified by replay before
    it is reported as confirmed.
 
-## What is NOT in scope (Phase 1)
+## What is NOT in scope (Phase 2)
 Real auth, billing, frontend, LLM calls, LangGraph, agents, security
-scanning / injection probes, BOLA, authorization checks, boundary tests,
-regression comparison, run history. These are Phase 2+.
+scanning / injection probes, BOLA, authorization checks. These are Phase 3+.

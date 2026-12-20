@@ -38,18 +38,6 @@ def build_html_report(
     regression_html = _build_regression_html(regression_comparisons)
     spec_change_html = _build_spec_change_html(spec_changes)
 
-    # Spec change summary
-    spec_change_html = ""
-    if spec_changes and any(spec_changes.values()):
-        spec_change_html = "<h2>Spec Changes</h2><ul>"
-        if spec_changes.get("added", 0) > 0:
-            spec_change_html += f"<li>Endpoints added: {spec_changes['added']}</li>"
-        if spec_changes.get("removed", 0) > 0:
-            spec_change_html += f"<li>Endpoints removed: {spec_changes['removed']}</li>"
-        if spec_changes.get("changed", 0) > 0:
-            spec_change_html += f"<li>Endpoints changed: {spec_changes['changed']}</li>"
-        spec_change_html += "</ul>"
-
     html = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -200,12 +188,8 @@ def _build_table_rows(results: list[dict[str, Any]]) -> str:
 def _build_regression_html(
     comparisons: list[dict[str, Any]],
 ) -> str:
-    newly_failing = [
-        c for c in comparisons if c.get("classification") == "newly failing"
-    ]
-    newly_fixed = [
-        c for c in comparisons if c.get("classification") == "newly fixed"
-    ]
+    newly_failing = [c for c in comparisons if c.get("classification") == "newly failing"]
+    newly_fixed = [c for c in comparisons if c.get("classification") == "newly fixed"]
     flaky = [c for c in comparisons if c.get("classification") == "flaky"]
 
     if not newly_failing and not newly_fixed and not flaky:
@@ -242,4 +226,3 @@ def _build_spec_change_html(spec_changes: dict[str, int]) -> str:
         html += f"<li>Endpoints changed: {spec_changes['changed']}</li>"
     html += "</ul>"
     return html
-
