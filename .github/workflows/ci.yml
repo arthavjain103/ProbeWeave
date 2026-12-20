@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: api_sentinel
+          POSTGRES_PASSWORD: api_sentinel
+          POSTGRES_DB: api_sentinel
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U api_sentinel -d api_sentinel"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          pip install -e ".[test]"
+
+      - name: Run Ruff lint
+        run: ruff check app tests
+
+      - name: Run Ruff format check
+        run: ruff format --check app tests
+
+      - name: Run pytest
+        env:
+          DATABASE_URL: postgresql+asyncpg://api_sentinel:api_sentinel@localhost:5432/api_sentinel
+        run: pytest

@@ -1,0 +1,49 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: api_sentinel
+      POSTGRES_PASSWORD: api_sentinel
+      POSTGRES_DB: api_sentinel
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U api_sentinel -d api_sentinel"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql+asyncpg://api_sentinel:api_sentinel@postgres:5432/api_sentinel
+      REDIS_URL: redis://redis:6379/0
+      API_TITLE: API Sentinel
+      ALLOWED_HOSTS: localhost,127.0.0.1,host.docker.internal
+      ALLOW_NON_GET_METHODS: "false"
+      REQUEST_TIMEOUT: "10"
+      MAX_RESPONSE_SIZE: "1048576"
+      MAX_REQUESTS_PER_RUN: "1000"
+      MAX_CONCURRENCY: "10"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
