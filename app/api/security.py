@@ -8,15 +8,25 @@ authorized or its host is not on the allowlist.
 (runner.run_test_case is the single fetch point).
 """
 
-from fastapi import APIRouter, Depends, HTTPException
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import case, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_session
+from app.api.params import (
+    PaginationParams,
+    apply_pagination,
+    count_total,
+    set_total_count,
+    validate_sort,
+)
 from app.core.config import get_settings
 from app.core.database import get_session_factory
 from app.core.encryption import decrypt_value
+from app.core.redaction import parse_and_sanitize_evidence, sanitize_text
 from app.core.security import require_host_allowed
 from app.models.finding import Finding
 from app.models.project import Project
@@ -56,8 +66,17 @@ class FindingOut(BaseModel):
     status: str
     fingerprint: str
     created_at: str
+    suggestion_status: str | None = None
 
     model_config = {"from_attributes": True}
+
+
+class FindingDetail(FindingOut):
+    evidence: Any = None
+    reproduction_steps: str | None = None
+    root_cause: str | None = None
+    run_id: int | None = None
+    project_id: int | None = None
 
 
 def _identity_dict(identity: TestIdentity) -> dict:
@@ -236,19 +255,96 @@ async def _replay_candidate(candidate: dict) -> str:
     return "flaky"
 
 
+FINDING_SORT_FIELDS = {"created_at", "severity", "status"}
+_SEVERITY_ORDER = case(
+    (Finding.severity == "critical", 0),
+    (Finding.severity == "high", 1),
+    (Finding.severity == "medium", 2),
+    (Finding.severity == "low", 3),
+    else_=4,
+)
+_STATUS_FIRST = case(
+    (Finding.status == "confirmed", 0),
+    (Finding.status == "unconfirmed", 1),
+    (Finding.status == "flaky", 2),
+    else_=3,
+)
+
+
 @router.get("/findings", response_model=list[FindingOut])
 async def list_findings(
+    response: Response,
     project_id: int,
+    status: str | None = Query(default=None, max_length=50),
+    severity: str | None = Query(default=None, max_length=50),
+    category: str | None = Query(default=None, max_length=100),
+    sort: str | None = Query(default=None, max_length=50),
+    pagination: PaginationParams = Depends(),
     session: AsyncSession = Depends(get_session),
-) -> list[Finding]:
-    """List findings for a project (confirmed first)."""
+) -> list[FindingOut]:
+    """List findings for a project: confirmed first, then unconfirmed."""
     project = await session.get(Project, project_id)
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
 
-    result = await session.execute(
-        select(Finding)
-        .where(Finding.project_id == project_id)
-        .order_by(Finding.status.desc(), Finding.created_at.desc())
+    sort_field = validate_sort(sort, FINDING_SORT_FIELDS, "created_at")
+    stmt = select(Finding).where(Finding.project_id == project_id)
+    if status:
+        stmt = stmt.where(Finding.status == status)
+    if severity:
+        stmt = stmt.where(Finding.severity == severity)
+    if category:
+        stmt = stmt.where(Finding.category == category)
+    total = await count_total(session, stmt)
+    set_total_count(response, total)
+
+    if sort_field == "severity":
+        stmt = stmt.order_by(_STATUS_FIRST.asc(), _SEVERITY_ORDER.asc(), Finding.created_at.desc())
+    elif sort_field == "status":
+        stmt = stmt.order_by(_STATUS_FIRST.asc(), Finding.created_at.desc())
+    else:
+        stmt = stmt.order_by(_STATUS_FIRST.asc(), _SEVERITY_ORDER.asc(), Finding.created_at.desc())
+    stmt = stmt.order_by(Finding.id.desc())
+    stmt = apply_pagination(stmt, pagination)
+    result = await session.execute(stmt)
+    return [
+        FindingOut(
+            id=f.id,
+            category=f.category,
+            severity=f.severity,
+            endpoint=f.endpoint,
+            method=f.method,
+            status=f.status,
+            fingerprint=f.fingerprint,
+            created_at=str(f.created_at) if f.created_at else "",
+            suggestion_status=f.suggestion_status,
+        )
+        for f in result.scalars().all()
+    ]
+
+
+@router.get("/findings/{finding_id}", response_model=FindingDetail)
+async def get_finding(
+    finding_id: int = Path(..., gt=0),
+    session: AsyncSession = Depends(get_session),
+) -> FindingDetail:
+    """Get one finding with redacted evidence and reproduction steps."""
+    finding = await session.get(Finding, finding_id)
+    if not finding:
+        raise HTTPException(status_code=404, detail="Finding not found")
+    return FindingDetail(
+        id=finding.id,
+        category=finding.category,
+        severity=finding.severity,
+        endpoint=finding.endpoint,
+        method=finding.method,
+        status=finding.status,
+        fingerprint=finding.fingerprint,
+        created_at=str(finding.created_at) if finding.created_at else "",
+        suggestion_status=finding.suggestion_status,
+        evidence=parse_and_sanitize_evidence(finding.evidence),
+        reproduction_steps=sanitize_text(finding.reproduction_steps),
+        root_cause=sanitize_text(finding.root_cause),
+        run_id=finding.run_id,
+        project_id=finding.project_id,
     )
-    return list(result.scalars().all())

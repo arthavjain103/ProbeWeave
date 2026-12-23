@@ -4,12 +4,15 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import HTMLResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.api.deps import get_session
+from app.core.redaction import sanitize_text
 from app.models.finding import Finding
 from app.models.project import Project
 from app.models.run import Run
 from app.models.run_result import RunResult
+from app.models.test_case import TestCase
 from app.services.reporter import build_html_report
 
 router = APIRouter(prefix="/runs", tags=["report"])
@@ -29,7 +32,11 @@ async def get_run_report(
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
 
-    result = await session.execute(select(RunResult).where(RunResult.run_id == run_id))
+    result = await session.execute(
+        select(RunResult)
+        .where(RunResult.run_id == run_id)
+        .options(selectinload(RunResult.test_case).selectinload(TestCase.endpoint))
+    )
     results = list(result.scalars().all())
 
     result_dicts = [
@@ -75,8 +82,8 @@ async def get_run_report(
             "endpoint": f.endpoint,
             "method": f.method,
             "status": f.status,
-            "evidence": f.evidence or "",
-            "reproduction_steps": f.reproduction_steps or "",
+            "evidence": sanitize_text(f.evidence) if isinstance(f.evidence, str) else "",
+            "reproduction_steps": sanitize_text(f.reproduction_steps) or "",
         }
         for f in findings
     ]

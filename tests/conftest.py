@@ -33,6 +33,21 @@ from sqlalchemy.orm import sessionmaker
 # Use a file-based database so all engine connections share the same data.
 os.environ.setdefault("DATABASE_URL", "sqlite+aiosqlite:///./test_api_sentinel.db")
 
+# Isolate tests from any developer .env file (e.g. one created for
+# Docker): settings must come from process env only, otherwise tests
+# that unset a variable (auth fail-closed, encryption no-key) would
+# silently fall back to .env values.
+from app.core.config import Settings as _Settings
+
+_Settings.model_config["env_file"] = ""
+
+# Phase 6: deterministic test admin credentials so the default
+# async_client fixture can authenticate (login + CSRF) like the real
+# dashboard does. Tests may override via env before importing fixtures.
+os.environ.setdefault("ADMIN_PASSWORD", "test-admin-password")
+os.environ.setdefault("SESSION_SECRET", "test-session-secret-for-tests-only")
+os.environ.setdefault("ENCRYPTION_KEY", "")
+
 
 @pytest.fixture(scope="session")
 def event_loop():
@@ -108,13 +123,37 @@ async def session(engine) -> AsyncGenerator[AsyncSession, None]:
         await session.commit()
 
 
+TEST_ADMIN_PASSWORD = "test-admin-password"
+
+
 @pytest.fixture
 async def async_client() -> AsyncGenerator[AsyncClient, None]:
-    """Async HTTPX client against the FastAPI app.
+    """Authenticated HTTPX client against the FastAPI app.
 
-    The app's get_db() dependency uses the same module-level engine set
-    by the engine fixture, so HTTP requests hit the same in-memory DB.
+    Logs in with the test admin password so the session cookie and
+    CSRF header are set, mirroring the real dashboard. The app's
+    get_db() dependency uses the same module-level engine set by the
+    engine fixture, so HTTP requests hit the same in-memory DB.
     """
+    import app.core.config as cfg
+
+    cfg.get_settings.cache_clear()
+    app = create_app()
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        resp = await client.post("/auth/login", json={"password": TEST_ADMIN_PASSWORD})
+        assert resp.status_code == 200, resp.text
+        client.headers["X-CSRF-Token"] = resp.json()["csrf_token"]
+        yield client
+
+
+@pytest.fixture
+async def unauthenticated_client() -> AsyncGenerator[AsyncClient, None]:
+    """HTTPX client with no session cookie (for auth tests)."""
+    import app.core.config as cfg
+
+    cfg.get_settings.cache_clear()
     app = create_app()
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://testserver"

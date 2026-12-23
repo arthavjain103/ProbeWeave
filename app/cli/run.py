@@ -149,7 +149,7 @@ async def _run_first_run(
     settings: Any,
 ) -> list[dict[str, Any]]:
     """Run first-run mode - generates test cases from spec."""
-    from app.services.spec_parser import parse_spec
+    from app.services.spec_parser import parse_imported_spec
     from app.services.test_generator import generate_all
 
     spec_path = Path(spec)
@@ -158,7 +158,8 @@ async def _run_first_run(
         return []
 
     spec_content = spec_path.read_text(encoding="utf-8")
-    parsed = parse_spec(spec_content)
+    # Accepts OpenAPI files and Postman collections alike.
+    parsed, _canonical, _fmt = parse_imported_spec(spec_content)
 
     test_cases_list = []
     for ep in parsed.get("endpoints", []):

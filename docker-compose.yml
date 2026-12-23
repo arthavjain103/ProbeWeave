@@ -39,11 +39,23 @@ services:
       MAX_RESPONSE_SIZE: "1048576"
       MAX_REQUESTS_PER_RUN: "1000"
       MAX_CONCURRENCY: "10"
+      # Phase 6 admin dashboard auth (set in .env; fail-closed when empty).
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      SESSION_MAX_AGE_SECONDS: ${SESSION_MAX_AGE_SECONDS:-28800}
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - api
 
 volumes:
   postgres_data:

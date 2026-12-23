@@ -48,6 +48,16 @@ class Settings(BaseSettings):
     # Security: key for encrypting stored test identity credentials (Fernet).
     encryption_key: str = ""
 
+    # Phase 6 admin dashboard auth (single admin password, env-only).
+    # Both must be set or auth fails closed (login/protected APIs return 503).
+    admin_password: str = ""
+    session_secret: str = ""
+    session_cookie_name: str = "sentinel_session"
+    session_max_age_seconds: int = 28800
+    session_cookie_secure: bool = False
+    # Maximum uploaded spec size in bytes (default 2 MiB).
+    max_spec_upload_bytes: int = 2_097_152
+
     # Security: demo API fixed mode (no seeded flaws) for false-positive testing.
     demo_fixed_mode: bool = False
 

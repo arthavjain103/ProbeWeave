@@ -5,9 +5,12 @@ method, path, parameters (path/query/header), request body schema,
 response schemas, and expected status codes.
 """
 
+import json
 from typing import Any
 
 import yaml
+
+from app.services.postman_parser import convert_postman_collection, is_postman_collection
 
 
 def parse_spec(content: str) -> dict[str, Any]:
@@ -62,6 +65,34 @@ def parse_spec(content: str) -> dict[str, Any]:
         "servers": servers,
         "endpoints": endpoints,
     }
+
+
+def parse_imported_spec(content: str) -> tuple[dict[str, Any], str, str]:
+    """Parse an uploaded OpenAPI *or* Postman collection document.
+
+    Returns (parsed_spec, canonical_content, source_format) where
+    source_format is "openapi" or "postman". For Postman collections
+    the canonical content is the converted OpenAPI JSON document, so
+    downstream versioning/diffing works unchanged. Raises ValueError
+    with a user-facing message on invalid input.
+    """
+    try:
+        doc = yaml.safe_load(content)
+    except yaml.YAMLError as exc:
+        raise ValueError(f"Invalid OpenAPI/Postman file (JSON/YAML): {exc}") from exc
+
+    if not isinstance(doc, dict):
+        raise ValueError("Uploaded file must be a JSON or YAML object")
+
+    if is_postman_collection(doc):
+        converted = convert_postman_collection(doc)
+        stored_content = json.dumps(converted, indent=2, ensure_ascii=False)
+        parsed = parse_spec(stored_content)
+        if not parsed.get("endpoints"):
+            raise ValueError("Postman collection contains no runnable requests")
+        return parsed, stored_content, "postman"
+
+    return parse_spec(content), content, "openapi"
 
 
 def _parse_operation(

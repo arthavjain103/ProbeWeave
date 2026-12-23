@@ -4,12 +4,19 @@ import asyncio
 import time
 
 import httpx
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.api.deps import get_session
+from app.api.params import (
+    PaginationParams,
+    apply_pagination,
+    count_total,
+    set_total_count,
+)
 from app.core.config import get_settings
 from app.core.security import require_host_allowed, require_method_allowed
 from app.models.project import Project
@@ -277,6 +284,124 @@ async def compare_run(
         prev_run_id=prev_run.id if prev_run else None,
         comparisons=comparisons,
     )
+
+
+class RunDetail(BaseModel):
+    id: int
+    project_id: int
+    project_name: str
+    status: str
+    total: int
+    passed: int
+    failed: int
+    pass_rate: float
+    avg_response_time_ms: float | None
+    max_response_time_ms: float | None
+    p95_response_time_ms: float | None
+    created_at: str
+    updated_at: str | None
+
+
+class RunResultOut(BaseModel):
+    id: int
+    test_case_id: int
+    category: str
+    description: str
+    method: str
+    endpoint: str
+    classification: str | None
+    passed: bool
+    expected_status: int
+    actual_status: int | None
+    response_time_ms: float | None
+    error_details: str | None
+    root_cause: str | None
+
+
+@router.get("/{run_id}", response_model=RunDetail)
+async def get_run(
+    run_id: int,
+    session: AsyncSession = Depends(get_session),
+) -> RunDetail:
+    """Get a single run summary."""
+    run = await session.get(Run, run_id)
+    if not run:
+        raise HTTPException(status_code=404, detail="Run not found")
+    project = await session.get(Project, run.project_id)
+    pass_rate = (run.passed / run.total * 100) if run.total else 0.0
+    return RunDetail(
+        id=run.id,
+        project_id=run.project_id,
+        project_name=project.name if project else "",
+        status=run.status,
+        total=run.total,
+        passed=run.passed,
+        failed=run.failed,
+        pass_rate=round(pass_rate, 1),
+        avg_response_time_ms=run.avg_response_time_ms,
+        max_response_time_ms=run.max_response_time_ms,
+        p95_response_time_ms=run.p95_response_time_ms,
+        created_at=str(run.created_at) if run.created_at else "",
+        updated_at=str(run.updated_at) if run.updated_at else None,
+    )
+
+
+@router.get("/{run_id}/results", response_model=list[RunResultOut])
+async def list_run_results(
+    response: Response,
+    run_id: int,
+    passed: bool | None = Query(default=None),
+    category: str | None = Query(default=None, max_length=50),
+    classification: str | None = Query(default=None, max_length=50),
+    pagination: PaginationParams = Depends(),
+    session: AsyncSession = Depends(get_session),
+) -> list[RunResultOut]:
+    """List individual test results for a run (no raw response bodies)."""
+    run = await session.get(Run, run_id)
+    if not run:
+        raise HTTPException(status_code=404, detail="Run not found")
+
+    stmt = select(RunResult).where(RunResult.run_id == run_id)
+    if passed is not None:
+        stmt = stmt.where(RunResult.passed == passed)
+    if category:
+        stmt = stmt.where(RunResult.category == category)
+    if classification:
+        stmt = stmt.where(RunResult.classification == classification)
+    total = await count_total(session, stmt)
+    set_total_count(response, total)
+    stmt = stmt.order_by(RunResult.id.asc())
+    stmt = apply_pagination(stmt, pagination)
+    stmt = stmt.options(selectinload(RunResult.test_case).selectinload(TestCase.endpoint))
+    result = await session.execute(stmt)
+    out: list[RunResultOut] = []
+    for r in result.scalars().all():
+        method = ""
+        endpoint = ""
+        tc = r.test_case
+        if tc is not None:
+            method = str((tc.request_data or {}).get("method", "") or "")
+            if tc.endpoint is not None:
+                endpoint = tc.endpoint.path
+                method = tc.endpoint.method or method
+        out.append(
+            RunResultOut(
+                id=r.id,
+                test_case_id=r.test_case_id,
+                category=r.category,
+                description=r.description,
+                method=method,
+                endpoint=endpoint,
+                classification=r.classification,
+                passed=r.passed,
+                expected_status=r.expected_status,
+                actual_status=r.actual_status,
+                response_time_ms=r.response_time_ms,
+                error_details=r.error_details,
+                root_cause=r.root_cause,
+            )
+        )
+    return out
 
 
 # --- history endpoint is on the projects router ---

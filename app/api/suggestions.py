@@ -6,11 +6,18 @@ fix suggestions. Nothing is applied, committed, or pushed automatically.
 # SECURITY-REVIEW: handles fix suggestions and patch file paths.
 """
 
-from fastapi import APIRouter, Depends, HTTPException, Path
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_session
+from app.api.params import (
+    PaginationParams,
+    apply_pagination,
+    count_total,
+    set_total_count,
+    validate_sort,
+)
 from app.models.project import Project
 from app.models.suggestion import Suggestion
 from app.services.patch_exporter import PatchExporter
@@ -41,6 +48,21 @@ class SuggestionOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+def _to_out(suggestion: Suggestion) -> SuggestionOut:
+    return SuggestionOut(
+        id=suggestion.id,
+        project_id=suggestion.project_id,
+        finding_id=suggestion.finding_id,
+        suggestion_type=suggestion.suggestion_type,
+        explanation=suggestion.explanation,
+        fix_diff=suggestion.fix_diff,
+        status=suggestion.status,
+        patch_path=suggestion.patch_path,
+        code_context_hash=suggestion.code_context_hash,
+        created_at=str(suggestion.created_at) if suggestion.created_at else "",
+    )
+
+
 @router.post(
     "/{project_id}/suggestions",
     response_model=SuggestionOut,
@@ -50,7 +72,7 @@ async def create_suggestion(
     project_id: int,
     payload: SuggestionCreate,
     session: AsyncSession = Depends(get_session),
-) -> Suggestion:
+) -> SuggestionOut:
     """Create a fix suggestion for a project."""
     project = await session.get(Project, project_id)
     if not project:
@@ -64,7 +86,7 @@ async def create_suggestion(
         explanation=payload.explanation,
         fix_diff=payload.fix_diff,
     )
-    return suggestion
+    return _to_out(suggestion)
 
 
 @router.get(
@@ -72,16 +94,51 @@ async def create_suggestion(
     response_model=list[SuggestionOut],
 )
 async def list_suggestions(
+    response: Response,
     project_id: int,
+    status: str | None = Query(default=None, max_length=50),
+    sort: str | None = Query(default=None, max_length=50),
+    pagination: PaginationParams = Depends(),
     session: AsyncSession = Depends(get_session),
-) -> list[Suggestion]:
-    """List all suggestions for a project."""
+) -> list[SuggestionOut]:
+    """List suggestions for a project (optionally filtered/paginated)."""
     project = await session.get(Project, project_id)
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
 
-    store = SuggestionStore()
-    return await store.list_for_project(project_id)
+    sort_field = validate_sort(sort, {"created_at", "status"}, "created_at")
+    # Query directly (same pattern as other list endpoints) so filtering,
+    # sorting and pagination can be applied without duplicating store logic.
+    from sqlalchemy import select
+
+    stmt = select(Suggestion).where(Suggestion.project_id == project_id)
+    if status:
+        stmt = stmt.where(Suggestion.status == status)
+    total = await count_total(session, stmt)
+    set_total_count(response, total)
+    if sort_field == "status":
+        stmt = stmt.order_by(Suggestion.status.asc(), Suggestion.created_at.desc())
+    else:
+        stmt = stmt.order_by(Suggestion.created_at.desc(), Suggestion.id.desc())
+    stmt = apply_pagination(stmt, pagination)
+    result = await session.execute(stmt)
+    items: list[SuggestionOut] = []
+    for s in result.scalars().all():
+        items.append(
+            SuggestionOut(
+                id=s.id,
+                project_id=s.project_id,
+                finding_id=s.finding_id,
+                suggestion_type=s.suggestion_type,
+                explanation=s.explanation,
+                fix_diff=s.fix_diff,
+                status=s.status,
+                patch_path=s.patch_path,
+                code_context_hash=s.code_context_hash,
+                created_at=str(s.created_at) if s.created_at else "",
+            )
+        )
+    return items
 
 
 @router.post(
@@ -91,13 +148,16 @@ async def list_suggestions(
 async def approve_suggestion(
     suggestion_id: int = Path(..., gt=0),
     session: AsyncSession = Depends(get_session),
-) -> Suggestion:
+) -> SuggestionOut:
     """Approve a fix suggestion (proposed -> approved)."""
     store = SuggestionStore()
-    suggestion = await store.approve(suggestion_id)
+    try:
+        suggestion = await store.approve(suggestion_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
     if suggestion is None:
         raise HTTPException(status_code=404, detail="Suggestion not found")
-    return suggestion
+    return _to_out(suggestion)
 
 
 @router.post(
@@ -107,13 +167,16 @@ async def approve_suggestion(
 async def reject_suggestion(
     suggestion_id: int = Path(..., gt=0),
     session: AsyncSession = Depends(get_session),
-) -> Suggestion:
+) -> SuggestionOut:
     """Reject a fix suggestion (proposed -> rejected)."""
     store = SuggestionStore()
-    suggestion = await store.reject(suggestion_id)
+    try:
+        suggestion = await store.reject(suggestion_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
     if suggestion is None:
         raise HTTPException(status_code=404, detail="Suggestion not found")
-    return suggestion
+    return _to_out(suggestion)
 
 
 @router.get(
@@ -147,11 +210,14 @@ async def export_patch(
         }
 
     exporter = PatchExporter(output_dir="./sentinel-output")
-    result = await exporter.export(
-        suggestion_id=suggestion.id,
-        fix_diff=suggestion.fix_diff or "",
-        status=suggestion.status,
-    )
+    try:
+        result = await exporter.export(
+            suggestion_id=suggestion.id,
+            fix_diff=suggestion.fix_diff or "",
+            status=suggestion.status,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
 
     await store.set_patch_path(suggestion_id, result["patch_path"])
 
@@ -171,10 +237,10 @@ async def export_patch(
 async def get_suggestion(
     suggestion_id: int = Path(..., gt=0),
     session: AsyncSession = Depends(get_session),
-) -> Suggestion:
+) -> SuggestionOut:
     """Get a single suggestion by ID."""
     store = SuggestionStore()
     suggestion = await store.get(suggestion_id)
     if suggestion is None:
         raise HTTPException(status_code=404, detail="Suggestion not found")
-    return suggestion
+    return _to_out(suggestion)

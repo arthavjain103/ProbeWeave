@@ -1,0 +1,106 @@
+openapi: 3.0.0
+info:
+  title: Demo API
+  version: 1.0.0
+  description: Sample spec for app/demo/main.py used for local manual testing.
+servers:
+  - url: http://localhost:8001
+paths:
+  /hello:
+    get:
+      summary: Public hello endpoint
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+  /profile:
+    get:
+      summary: User profile
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  identity:
+                    type: string
+                  profile:
+                    type: string
+  /items/{item_id}:
+    get:
+      summary: Get an item
+      parameters:
+        - name: item_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  item_id:
+                    type: integer
+                  name:
+                    type: string
+                  owner:
+                    type: string
+        "404":
+          description: Not found
+  /admin/users:
+    get:
+      summary: Admin-only users list
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  users:
+                    type: array
+                    items:
+                      type: string
+  /items:
+    post:
+      summary: Create an item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - price
+              properties:
+                name:
+                  type: string
+                price:
+                  type: number
+                quantity:
+                  type: integer
+                  default: 1
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  created:
+                    type: boolean

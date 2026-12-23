@@ -114,15 +114,42 @@ flowchart TD
 ```bash
 pip install -e ".[test]"
 cp .env.example .env
+# Edit .env: set ADMIN_PASSWORD, SESSION_SECRET, ENCRYPTION_KEY
 alembic upgrade head
 uvicorn app.main:app --reload --port 8000
 ```
 
-Or with Docker Compose:
+Or with Docker Compose (backend + dashboard + Postgres + Redis):
 
 ```bash
+cp .env.example .env
+# Edit .env: set ADMIN_PASSWORD, SESSION_SECRET, ENCRYPTION_KEY
 docker compose up --build
+# Dashboard: http://localhost:3000 (log in with ADMIN_PASSWORD)
+# API: http://localhost:8000
 ```
+
+### Web dashboard (Phase 6)
+
+A minimal SaaS dashboard (React + Vite + Tailwind + TanStack Query)
+lives in `/frontend`, fronted by a public landing page at `/`.
+Pages: Login, Projects, API Specs, Test Runs
+(with run detail + regression compare), Security Findings, and Fix
+Suggestions (approve/reject; patches are exported, never applied).
+
+Local frontend development (backend on :8000, Vite proxy on :5173):
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Single-admin login: set `ADMIN_PASSWORD` and `SESSION_SECRET` in
+`.env` (the API fails closed with 503 when either is unset). Sessions
+are stateless signed HttpOnly cookies with CSRF protection on
+state-changing requests. See `CLAUDE.md` (Phase 6 section) for
+architecture, env vars, and auth limitations.
 
 Then:
 
