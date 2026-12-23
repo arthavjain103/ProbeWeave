@@ -20,6 +20,7 @@ def build_html_report(
     spec_changes: dict[str, int] | None = None,
     regression_comparisons: list[dict[str, Any]] | None = None,
     findings: list[dict[str, Any]] | None = None,
+    root_causes: dict[str, str] | None = None,
 ) -> str:
     """Build a complete HTML report string.
 
@@ -31,6 +32,9 @@ def build_html_report(
     Each finding dict should have keys:
         category, severity, endpoint, method, status,
         evidence, reproduction_steps
+
+    root_causes maps an identifier (e.g. "test_0", "finding_<fingerprint>")
+    to html-escaped root cause text.
     """
     failed_count = failed
     passed_count = passed
@@ -39,11 +43,13 @@ def build_html_report(
     spec_changes = spec_changes or {"added": 0, "removed": 0, "changed": 0}
     regression_comparisons = regression_comparisons or []
     findings = findings or []
+    root_causes = root_causes or {}
 
     rows = _build_table_rows(results)
     regression_html = _build_regression_html(regression_comparisons)
     spec_change_html = _build_spec_change_html(spec_changes)
     security_html = _build_security_html(findings)
+    root_cause_html = _build_root_cause_html(root_causes)
 
     html = f"""<!DOCTYPE html>
 <html lang="en">
@@ -112,6 +118,15 @@ def build_html_report(
   .status-confirmed {{ color: #b91c1c; }}
   .status-unconfirmed {{ color: #b45309; }}
   .status-flaky {{ color: #ca8a04; }}
+  .root-cause {{
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 0.5rem;
+      padding: 1rem;
+      margin-top: 1rem;
+  }}
+  .root-cause h3 {{ margin-top: 0; color: #1e293b; }}
+  .root-cause p {{ margin: 0.5rem 0; color: #334155; }}
 </style>
 </head>
 <body>
@@ -154,6 +169,7 @@ def build_html_report(
   {spec_change_html}
   {regression_html}
   {security_html}
+  {root_cause_html}
 
   <table>
     <thead>
@@ -336,3 +352,25 @@ def _short_text(text: str) -> str:
     if not text:
         return "—"
     return text[:150] + ("…" if len(text) > 150 else "")
+
+
+def _build_root_cause_html(root_causes: dict[str, str]) -> str:
+    """Build root cause section of the HTML report.
+
+    All root cause text is html-escaped before storage (in root_cause.py),
+    so it is safe to render directly. Failures here never break the report.
+    """
+    if not root_causes:
+        return ""
+
+    html = "<h2>Root Cause Analysis</h2>"
+    html += '<div class="root-cause">'
+
+    for key, cause in root_causes.items():
+        label = key.replace("_", " ").title()
+        html += f"<h3>{label}</h3>"
+        html += f"<p>{cause}</p>"
+
+    html += "</div>"
+    return html
+

@@ -16,6 +16,10 @@ dependencies = [
     # Fernet symmetric encryption for encrypting stored test identity credentials.
     # No stdlib equivalent exists for symmetric encryption at rest.
     "cryptography>=48.0.0",
+    # LangGraph orchestration for LLM-powered analysis (Phase 4).
+    "langgraph>=0.2.0",
+    # Postgres checkpointer for LangGraph state persistence across restarts.
+    "psycopg[pool]>=3.1.0",
 ]
 
 [project.optional-dependencies]

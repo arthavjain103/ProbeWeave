@@ -38,6 +38,8 @@ class Finding(Base):
     status: Mapped[str] = mapped_column(String(50), nullable=False, default="candidate")
     # Dedup fingerprint: category:endpoint:method hash.
     fingerprint: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    # LLM-generated root cause explanation (html-escaped)
+    root_cause: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[CreatedAt]
     updated_at: Mapped[UpdatedAt]
 

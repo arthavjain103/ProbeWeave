@@ -81,6 +81,16 @@ async def get_run_report(
         for f in findings
     ]
 
+    # Load root causes from run results and findings
+    root_causes: dict[str, str] = {}
+    for r in results:
+        if r.root_cause:
+            key = f"test_{r.test_case_id}" if r.test_case_id else f"result_{r.id}"
+            root_causes[key] = r.root_cause
+    for f in findings:
+        if f.root_cause:
+            root_causes[f"finding_{f.fingerprint}"] = f.root_cause
+
     html = build_html_report(
         project_name=project.name,
         run_id=run.id,
@@ -94,5 +104,6 @@ async def get_run_report(
         results=result_dicts,
         regression_comparisons=regression_comparisons,
         findings=finding_dicts,
+        root_causes=root_causes,
     )
     return HTMLResponse(content=html)

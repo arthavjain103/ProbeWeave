@@ -9,7 +9,8 @@ Phase 2 adds boundary test generation, spec versioning and change
 detection, regression runs, and run history. Phase 3 adds security checks
 (authentication, BOLA, function-level authorization, missing headers)
 with replay verification, encrypted test identities, and an authorized
-project model.
+project model. Phase 4 adds LangGraph orchestration and LLM-powered
+analysis (optional, behind feature flags).
 
 ## Stack
 - Python 3.12
@@ -22,6 +23,8 @@ project model.
 - Ruff (lint + format)
 - Docker Compose
 - cryptography (Fernet symmetric encryption for credential storage)
+- langgraph (state graph orchestration for LLM-powered analysis)
+- psycopg[pool] (Postgres connection pooling for LangGraph checkpointer)
 
 ## Folder layout
 ```

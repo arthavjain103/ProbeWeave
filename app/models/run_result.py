@@ -30,6 +30,8 @@ class RunResult(Base):
     # timing and error
     response_time_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
     error_details: Mapped[str | None] = mapped_column(String(2000), nullable=True)
+    # LLM-generated root cause explanation (html-escaped)
+    root_cause: Mapped[str | None] = mapped_column(String(4000), nullable=True)
     created_at: Mapped[CreatedAt]
 
     run: Mapped["Run"] = relationship(back_populates="results")

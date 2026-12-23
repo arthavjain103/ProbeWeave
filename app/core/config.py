@@ -51,6 +51,30 @@ class Settings(BaseSettings):
     # Security: demo API fixed mode (no seeded flaws) for false-positive testing.
     demo_fixed_mode: bool = False
 
+    # LLM gateway (Phase 4). Disabled by default — zero LLM calls when false.
+    llm_enabled: bool = False
+
+    # LLM provider: "fake" | "groq" | "openai"
+    llm_provider: str = "fake"
+    # Model name (used for cost calculation).
+    llm_model: str = "gpt-4o-mini"
+    # API key (never logged).
+    llm_api_key: str = ""
+    # Base URL (for OpenAI-compatible endpoints).
+    llm_base_url: str = "https://api.openai.com/v1"
+
+    # Per-run token budget across all LLM calls including retries.
+    llm_token_budget: int = 5000
+    # Per-call timeout in seconds.
+    llm_timeout: int = 30
+    # Max retries per LLM call.
+    llm_max_retries: int = 2
+
+    # Feature flags (only active when llm_enabled=true).
+    llm_extra_edge_cases: bool = False
+    llm_root_cause: bool = False
+    llm_triage: bool = False
+
     model_config = {
         "env_file": ".env",
         "env_file_encoding": "utf-8",

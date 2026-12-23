@@ -30,7 +30,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import sessionmaker
 
 # Force an in-memory SQLite database for tests unless DATABASE_URL is set.
-os.environ.setdefault("DATABASE_URL", "sqlite+aiosqlite:///:memory:")
+# Use a file-based database so all engine connections share the same data.
+os.environ.setdefault("DATABASE_URL", "sqlite+aiosqlite:///./test_api_sentinel.db")
 
 
 @pytest.fixture(scope="session")
@@ -62,6 +63,11 @@ async def engine():
     await eng.dispose()
     db_mod._engine = None
     db_mod._session_factory = None
+    # Clean up test database file
+    try:
+        os.remove("test_api_sentinel.db")
+    except OSError:
+        pass
 
 
 @pytest.fixture
