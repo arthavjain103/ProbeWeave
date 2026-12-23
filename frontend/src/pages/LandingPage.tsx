@@ -27,7 +27,7 @@ const FEATURES = [
   },
   {
     title: "Replay-verified security findings",
-    body: "Authentication, BOLA, function-level authorization, and header checks produce candidates that are replayed before they count as confirmed.",
+    body: "Describe your roles in plain language and API Sentinel proposes a role-permission matrix for your approval — then deterministic, replay-verified checks test authentication, authorization, and ownership against it.",
   },
   {
     title: "Human-approved fixes",

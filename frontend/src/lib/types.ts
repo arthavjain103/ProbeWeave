@@ -146,6 +146,44 @@ export interface Suggestion {
   created_at: string;
 }
 
+export interface RbacMatrixEntry {
+  method: string;
+  path: string;
+  expected_by_role: Record<string, string>;
+  rationale?: string;
+}
+
+export interface RbacMatrix {
+  roles: string[];
+  entries: RbacMatrixEntry[];
+}
+
+export interface RbacPlan {
+  id: number;
+  project_id: number;
+  spec_id: number | null;
+  role_description: string;
+  matrix: RbacMatrix;
+  status: string; // proposed | approved | rejected | executed
+  llm_model: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface RbacExecuteSummary {
+  plan_id: number;
+  run_id: number;
+  probes_sent: number;
+  skipped_unknown: number;
+  skipped_missing_identity: number;
+  skipped_non_get: number;
+  skipped_ownership_single: number;
+  candidates: number;
+  confirmed: number;
+  unconfirmed: number;
+  flaky: number;
+}
+
 export interface ListResult<T> {
   items: T[];
   total: number;

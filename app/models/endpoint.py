@@ -24,6 +24,9 @@ class Endpoint(Base):
     response_schemas: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     # expected_status_codes: list of expected status codes
     expected_status_codes: Mapped[list[int] | None] = mapped_column(JSON, nullable=True)
+    # security: OpenAPI security requirements for this operation
+    # (e.g. [{"BearerAuth": []}]); None means no requirement declared.
+    security: Mapped[list | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[CreatedAt]
     updated_at: Mapped[UpdatedAt]
 

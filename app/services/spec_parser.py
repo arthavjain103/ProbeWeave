@@ -57,7 +57,9 @@ def parse_spec(content: str) -> dict[str, Any]:
                 continue
             if not isinstance(operation, dict):
                 continue
-            endpoints.append(_parse_operation(method, path_str, operation, path_params))
+            endpoints.append(
+                _parse_operation(method, path_str, operation, path_params, spec.get("security"))
+            )
 
     return {
         "openapi": spec.get("openapi", ""),
@@ -100,6 +102,7 @@ def _parse_operation(
     path_str: str,
     operation: dict[str, Any],
     path_params: list[dict[str, Any]],
+    global_security: Any = None,
 ) -> dict[str, Any]:
     """Parse a single OpenAPI operation into an endpoint dict."""
     parameters = operation.get("parameters", []) or []
@@ -150,6 +153,8 @@ def _parse_operation(
     if not expected_status_codes:
         expected_status_codes = [200]
 
+    security = _operation_security(operation, global_security)
+
     return {
         "method": method.upper(),
         "path": path_str,
@@ -159,7 +164,16 @@ def _parse_operation(
         "request_body_schema": request_body_schema,
         "response_schemas": response_schemas,
         "expected_status_codes": expected_status_codes,
+        "security": security,
     }
+
+
+def _operation_security(operation: dict[str, Any], global_security: Any) -> list | None:
+    """Operation-level security wins, else global, else None."""
+    security = operation.get("security")
+    if isinstance(security, list):
+        return security
+    return global_security if isinstance(global_security, list) else None
 
 
 def _param_key(param: dict[str, Any]) -> str:

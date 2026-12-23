@@ -257,11 +257,50 @@ ruff format app tests
   fixture covers auth tests.
 - Frontend: `cd frontend && npm ci && npm run build` (also in CI).
 
+## Phase 7 — Dynamic RBAC Security Testing
+
+### Flow
+1. QA describes roles/permissions in natural language (dashboard
+   **RBAC Testing** page or `POST /projects/{id}/rbac/plans`).
+2. LLM proposes a role-permission matrix (`rbac_matrix.py`) — always
+   `proposed`, validated against real spec endpoints, unspecified
+   permissions = `unknown` (never guessed). Requires
+   `LLM_ENABLED=true` **and** `LLM_RBAC_MATRIX=true` (503 otherwise).
+3. QA edits (`PUT /rbac/plans/{id}/matrix`) and approves/rejects.
+4. `POST /rbac/plans/{id}/execute` (approved plans only, authorized
+   project + host allowlist) runs deterministic probes
+   (`dynamic_security_checks.py`): auth probes for protected
+   endpoints, per-role allow/deny probes using the identity whose
+   name matches the role, and ownership (BOLA) probes when ≥2
+   identities are `own_only` on an object endpoint. Non-GET deny
+   probes run after approval; non-GET allow probes additionally
+   require `ALLOW_NON_GET_METHODS=true`.
+5. Candidates are replay-verified (`services/replay.py`) and stored
+   as findings with role/expected/actual evidence (redacted).
+   The LLM never confirms vulnerabilities.
+
+### Files
+- `app/services/rbac_matrix.py` — prompt + Pydantic validation of LLM matrix
+- `app/services/dynamic_security_checks.py` — probe generation/execution (reuses `generate_positive`, replay)
+- `app/models/rbac_test_plan.py`, `migrations/versions/0007_rbac.py` — plan table + `endpoints.security` column
+- `app/api/rbac.py` — plan CRUD/transition/execute endpoints
+- `app/services/spec_parser.py` — per-operation `security` captured (global fallback);
+  Postman converter emits bearer/basic/api-key security requirements
+- Hardcoded Phase 3 checks remain registered as demo/fallback in
+  `POST /security/scan`; dynamic RBAC execution is separate/opt-in.
+
+### Tests
+`tests/test_rbac_matrix.py`, `tests/test_dynamic_security_checks.py`,
+`tests/test_rbac_api.py`, `tests/test_rbac_e2e.py` (demo vulnerable +
+fixed modes). Note: conftest recreates the SQLite test schema each
+run (tracked stale DB file) and disables `.env` file loading so tests
+are isolated from a developer's local `.env`.
+
 ## Workflow
 1. Plan first: file-by-file plan, wait for OK before writing code.
 2. Tests first, then code.
 3. Small incremental changes; run `ruff check` + `pytest` after each.
-4. Phases 1–6 are complete — do not start the next phase without approval.
+4. Phases 1–7 are complete — do not start the next phase without approval.
 5. Later rule: every security finding must be verified by replay before
    it is reported as confirmed.
 

@@ -181,6 +181,7 @@ async def _create_endpoints_and_test_cases(
             request_body_schema=ep.get("request_body_schema"),
             response_schemas=ep.get("response_schemas"),
             expected_status_codes=ep.get("expected_status_codes"),
+            security=ep.get("security"),
         )
         session.add(endpoint)
         await session.flush()

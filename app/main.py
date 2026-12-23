@@ -10,6 +10,7 @@ from app.api import (
     identities,
     projects,
     quality,
+    rbac,
     report,
     runs,
     security,
@@ -76,6 +77,7 @@ def create_app() -> FastAPI:
 
     app.include_router(auth.router)
     app.include_router(projects.router)
+    app.include_router(rbac.router)
     app.include_router(specs.router)
     app.include_router(runs.router)
     app.include_router(report.router)

@@ -19,8 +19,10 @@ from app.models import (  # noqa: F401
     endpoint,
     finding,
     project,
+    rbac_test_plan,
     run,
     run_result,
+    suggestion,
     test_case,
     test_identity,
     user,
@@ -73,6 +75,11 @@ async def engine():
     db_mod._session_factory = None  # force rebuild from eng
 
     async with eng.begin() as conn:
+        # SQLite test file may predate the current models (it is tracked
+        # in git); recreate schema so new columns/tables always exist.
+        # Never drop tables on a real Postgres URL.
+        if "sqlite" in os.environ["DATABASE_URL"]:
+            await conn.run_sync(Base.metadata.drop_all)
         await conn.run_sync(Base.metadata.create_all)
     yield eng
     await eng.dispose()
@@ -98,6 +105,7 @@ async def session(engine) -> AsyncGenerator[AsyncSession, None]:
             endpoint,
             finding,
             project,
+            rbac_test_plan,
             run,
             run_result,
             suggestion,
@@ -109,6 +117,7 @@ async def session(engine) -> AsyncGenerator[AsyncSession, None]:
 
         for model in [
             suggestion.Suggestion,
+            rbac_test_plan.RbacTestPlan,
             finding.Finding,
             run_result.RunResult,
             test_case.TestCase,

@@ -84,6 +84,8 @@ class Settings(BaseSettings):
     llm_extra_edge_cases: bool = False
     llm_root_cause: bool = False
     llm_triage: bool = False
+    # Phase 7: LLM-proposed RBAC role-permission matrices (QA approval required).
+    llm_rbac_matrix: bool = False
 
     model_config = {
         "env_file": ".env",

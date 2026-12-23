@@ -18,6 +18,10 @@ from app.models.endpoint import Endpoint  # noqa: F401
 from app.models.test_case import TestCase  # noqa: F401
 from app.models.run import Run  # noqa: F401
 from app.models.run_result import RunResult  # noqa: F401
+from app.models.finding import Finding  # noqa: F401
+from app.models.suggestion import Suggestion  # noqa: F401
+from app.models.test_identity import TestIdentity  # noqa: F401
+from app.models.rbac_test_plan import RbacTestPlan  # noqa: F401
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

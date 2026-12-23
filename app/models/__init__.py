@@ -6,6 +6,7 @@ from app.models import (  # noqa: F401
     endpoint,
     finding,
     project,
+    rbac_test_plan,
     run,
     run_result,
     suggestion,

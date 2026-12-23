@@ -40,3 +40,6 @@ class Project(Base):
     suggestions: Mapped[list["Suggestion"]] = relationship(
         back_populates="project", cascade="all, delete-orphan"
     )
+    rbac_plans: Mapped[list["RbacTestPlan"]] = relationship(
+        back_populates="project", cascade="all, delete-orphan"
+    )

@@ -411,11 +411,43 @@ def _request_target(
     return method, template, param_names, query_pairs, url_obj
 
 
+def _operation_security(
+    auth: dict[str, Any] | None,
+) -> tuple[list[dict[str, Any]] | None, dict[str, Any]]:
+    """Build OpenAPI security requirement + schemes from Postman auth.
+
+    Parameter names only — credential values are never included.
+    """
+    if not auth:
+        return None, {}
+    mode = _auth_mode(auth)
+    if mode in ("bearer", "oauth2"):
+        return [{"BearerAuth": []}], {"BearerAuth": {"type": "http", "scheme": "bearer"}}
+    if mode == "basic":
+        return [{"BasicAuth": []}], {"BasicAuth": {"type": "http", "scheme": "basic"}}
+    if mode == "apikey":
+        requirements: list[dict[str, Any]] = []
+        schemes: dict[str, Any] = {}
+        entries = auth.get("apikey")
+        for entry in entries if isinstance(entries, list) else []:
+            if not isinstance(entry, dict):
+                continue
+            pname = str(entry.get("key") or "")
+            if not pname:
+                continue
+            scheme_name = _sanitize_param_name(pname)
+            location = "query" if str(entry.get("in") or "").lower() == "query" else "header"
+            requirements.append({scheme_name: []})
+            schemes[scheme_name] = {"type": "apiKey", "name": pname, "in": location}
+        return (requirements or None), schemes
+    return None, {}
+
+
 def _operation_for_entry(
     entry: dict[str, Any],
     variables: dict[str, Any],
     operation_ids: dict[str, int],
-) -> tuple[str, str, dict[str, Any]] | None:
+) -> tuple[str, str, dict[str, Any], dict[str, Any]] | None:
     request = entry["request"]
     if isinstance(request, str):
         request = {"method": "GET", "url": request}
@@ -455,7 +487,10 @@ def _operation_for_entry(
             "content": {"application/json": {"schema": body_schema}},
         }
     operation["responses"] = _responses_schema(entry.get("responses"))
-    return template, method.lower(), operation
+    security_req, schemes = _operation_security(auth)
+    if security_req:
+        operation["security"] = security_req
+    return template, method.lower(), operation, schemes
 
 
 def _merge_operation(existing: dict[str, Any], new: dict[str, Any]) -> dict[str, Any]:
@@ -467,6 +502,8 @@ def _merge_operation(existing: dict[str, Any], new: dict[str, Any]) -> dict[str,
         merged.pop("parameters", None)
     if "requestBody" not in merged and "requestBody" in new:
         merged["requestBody"] = new["requestBody"]
+    if "security" not in merged and "security" in new:
+        merged["security"] = new["security"]
     responses = dict(merged.get("responses") or {})
     for code, resp in (new.get("responses") or {}).items():
         responses.setdefault(code, resp)
@@ -489,8 +526,8 @@ def _server_url(variables: dict[str, Any]) -> str | None:
     return None
 
 
-def convert_postman_collection(doc: dict[str, Any]) -> dict[str, Any]:
-    """Convert a Postman v2.x collection dict to an OpenAPI 3.0 document."""
+def _collection_info(doc: dict[str, Any]) -> tuple[str, str, str]:
+    """Extract (title, version, description) from collection info."""
     info = doc.get("info") if isinstance(doc.get("info"), dict) else {}
     title = sanitize_text(str(info.get("name") or "Postman Collection")) or "Postman Collection"
     version_raw = info.get("version")
@@ -506,6 +543,12 @@ def convert_postman_collection(doc: dict[str, Any]) -> dict[str, Any]:
         description = sanitize_text(description_raw) or ""
     elif isinstance(description_raw, dict):
         description = sanitize_text(str(description_raw.get("content") or "")) or ""
+    return title, version, description
+
+
+def convert_postman_collection(doc: dict[str, Any]) -> dict[str, Any]:
+    """Convert a Postman v2.x collection dict to an OpenAPI 3.0 document."""
+    title, version, description = _collection_info(doc)
 
     variables = _collection_variables(doc)
     entries: list[dict[str, Any]] = []
@@ -513,11 +556,13 @@ def convert_postman_collection(doc: dict[str, Any]) -> dict[str, Any]:
 
     paths: dict[str, Any] = {}
     operation_ids: dict[str, int] = {}
+    all_schemes: dict[str, Any] = {}
     for entry in entries:
         converted = _operation_for_entry(entry, variables, operation_ids)
         if converted is None:
             continue
-        path, method, operation = converted
+        path, method, operation, schemes = converted
+        all_schemes.update(schemes)
         path_item = paths.setdefault(path, {})
         if method in path_item:
             path_item[method] = _merge_operation(path_item[method], operation)
@@ -531,6 +576,8 @@ def convert_postman_collection(doc: dict[str, Any]) -> dict[str, Any]:
     }
     if description:
         openapi_doc["info"]["description"] = description
+    if all_schemes:
+        openapi_doc["components"] = {"securitySchemes": all_schemes}
     server = _server_url(variables)
     if server:
         openapi_doc["servers"] = [{"url": server}]

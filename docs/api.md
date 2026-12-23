@@ -132,6 +132,32 @@ drives the Phase 5 workflow (invalid transitions → `409`);
 ### POST /quality/evaluate
 Evaluate the quality gate for a run.
 
+## RBAC Testing (Phase 7)
+
+Requires `LLM_ENABLED=true` and `LLM_RBAC_MATRIX=true` (otherwise
+`503`). The LLM only *proposes* a matrix; nothing executes until a
+QA engineer approves it. Role credentials are test identities whose
+names match role names (created via the identities API).
+
+- `POST /projects/{id}/rbac/plans` — body `{"role_description": "...", "spec_id": null}`.
+  Returns a `proposed` plan: `{id, project_id, spec_id, role_description,
+  matrix: {roles, entries: [{method, path, expected_by_role, rationale}]},
+  status, llm_model, ...}`. Expected values:
+  `allow | deny | own_only | unknown`.
+- `GET /projects/{id}/rbac/plans` — list (pagination supported).
+- `GET /rbac/plans/{id}` — plan detail.
+- `PUT /rbac/plans/{id}/matrix` — QA edits while `proposed`
+  (body `{"matrix": {...}}`, validated against spec endpoints).
+- `POST /rbac/plans/{id}/approve` | `/reject` — state transitions
+  (invalid transitions → `409`).
+- `POST /rbac/plans/{id}/execute` — approved plans only; authorized
+  project + allowlisted host required. Runs deterministic auth/role/
+  ownership probes, replay-verifies candidates, stores findings, and
+  returns `{plan_id, run_id, probes_sent, skipped_unknown,
+  skipped_missing_identity, skipped_non_get, skipped_ownership_single,
+  candidates, confirmed, unconfirmed, flaky}`. Findings appear in
+  `GET /security/findings` with role/expected/actual evidence.
+
 ### GET /runs/{run_id}/report
 Returns an HTML test report for a run.
 

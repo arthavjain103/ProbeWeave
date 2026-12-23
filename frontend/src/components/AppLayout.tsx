@@ -8,6 +8,7 @@ const NAV_ITEMS = [
   { to: "/projects", label: "Projects" },
   { to: "/specs", label: "API Specs" },
   { to: "/runs", label: "Test Runs" },
+  { to: "/rbac", label: "RBAC Testing" },
   { to: "/findings", label: "Security Findings" },
   { to: "/suggestions", label: "Fix Suggestions" },
 ];

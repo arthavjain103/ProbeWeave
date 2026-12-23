@@ -7,6 +7,7 @@ import { FindingsPage } from "./pages/FindingsPage";
 import { LandingPage } from "./pages/LandingPage";
 import { LoginPage } from "./pages/LoginPage";
 import { ProjectsPage } from "./pages/ProjectsPage";
+import { RbacPage } from "./pages/RbacPage";
 import { RunDetailPage } from "./pages/RunDetailPage";
 import { RunsPage } from "./pages/RunsPage";
 import { SpecsPage } from "./pages/SpecsPage";
@@ -30,6 +31,7 @@ export function App() {
         <Route path="/specs" element={<SpecsPage />} />
         <Route path="/runs" element={<RunsPage />} />
         <Route path="/runs/:runId" element={<RunDetailPage />} />
+        <Route path="/rbac" element={<RbacPage />} />
         <Route path="/findings" element={<FindingsPage />} />
         <Route path="/suggestions" element={<SuggestionsPage />} />
       </Route>

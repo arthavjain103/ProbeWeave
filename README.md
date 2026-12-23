@@ -15,6 +15,7 @@ Manual API testing is slow, inconsistent, and easily overlooked. Teams ship endp
 | **Test execution** | Async HTTPX runner with safety guardrails (allowlist, GET-only by default, timeouts, response-size caps, concurrency limits) |
 | **Regression & run history** | Compare runs, classify tests (still passing/failing, newly failing, newly fixed, flaky), track pass rates and P95 response times |
 | **Security scanning** | Authentication, BOLA, function-level authorization, and missing-header checks with automatic replay verification |
+| **AI RBAC testing** | Describe roles in plain language; the LLM proposes a role-permission matrix for QA approval, then deterministic probes verify actual access per role |
 | **HTML reports** | Consolidated test results, security findings by severity, and spec-change summaries |
 
 ## What it reduces
