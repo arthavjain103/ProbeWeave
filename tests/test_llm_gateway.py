@@ -54,10 +54,7 @@ async def test_gateway_budget_concurrent_safety():
     provider = FakeProvider(responses=['{"ok": true}'] * 20)
     gateway = LLMGateway(provider=provider, token_budget=100)
 
-    tasks = [
-        gateway.complete(system_prompt="short", user_prompt="short")
-        for _ in range(10)
-    ]
+    tasks = [gateway.complete(system_prompt="short", user_prompt="short") for _ in range(10)]
     results = await asyncio.gather(*tasks, return_exceptions=True)
 
     successes = [r for r in results if isinstance(r, dict)]
@@ -99,7 +96,7 @@ def test_redact_headers():
 
 def test_redact_text():
     """Tokens and PII are redacted from text."""
-    text = 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9 and user@example.com'
+    text = "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9 and user@example.com"
     redacted = redact_text(text)
     assert "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9" not in redacted
     assert "user@example.com" not in redacted

@@ -40,7 +40,14 @@ class Finding(Base):
     fingerprint: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
     # LLM-generated root cause explanation (html-escaped)
     root_cause: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Fix suggestion status linked to this finding.
+    suggestion_status: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    # Path to exported .patch file.
+    patch_path: Mapped[str | None] = mapped_column(String(500), nullable=True)
     created_at: Mapped[CreatedAt]
     updated_at: Mapped[UpdatedAt]
 
     project: Mapped["Project"] = relationship(back_populates="findings")
+    suggestions: Mapped[list["Suggestion"]] = relationship(
+        back_populates="finding", cascade="all, delete-orphan"
+    )

@@ -373,4 +373,3 @@ def _build_root_cause_html(root_causes: dict[str, str]) -> str:
 
     html += "</div>"
     return html
-

@@ -20,6 +20,10 @@ dependencies = [
     "langgraph>=0.2.0",
     # Postgres checkpointer for LangGraph state persistence across restarts.
     "psycopg[pool]>=3.1.0",
+    # CLI framework for sentinel CLI (Phase 5).
+    "typer>=0.9.0",
+    # Rich terminal output for CLI (Phase 5).
+    "rich>=13.0.0",
 ]
 
 [project.optional-dependencies]
@@ -27,11 +31,15 @@ test = [
     "pytest>=8.0.0",
     "pytest-asyncio>=0.23.0",
     "aiosqlite>=0.20.0",  # in-memory SQLite for local test runs (no Postgres needed)
+    "ruff>=0.5.0",
 ]
 
 [build-system]
 requires = ["setuptools>=68.0.0", "wheel"]
 build-backend = "setuptools.build_meta"
+
+[project.scripts]
+sentinel = "app.cli.main:app"
 
 [tool.setuptools.packages.find]
 include = ["app*"]

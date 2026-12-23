@@ -37,3 +37,6 @@ class Project(Base):
     findings: Mapped[list["Finding"]] = relationship(
         back_populates="project", cascade="all, delete-orphan"
     )
+    suggestions: Mapped[list["Suggestion"]] = relationship(
+        back_populates="project", cascade="all, delete-orphan"
+    )

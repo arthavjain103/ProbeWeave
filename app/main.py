@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api import identities, projects, report, runs, security, specs
+from app.api import identities, projects, quality, report, runs, security, specs, suggestions
 from app.core.database import dispose_engine
 
 
@@ -34,6 +34,8 @@ def create_app() -> FastAPI:
     app.include_router(report.router)
     app.include_router(identities.router)
     app.include_router(security.router)
+    app.include_router(suggestions.router)
+    app.include_router(quality.router)
 
     return app
 

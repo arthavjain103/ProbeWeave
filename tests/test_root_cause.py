@@ -24,9 +24,7 @@ def _enable_root_cause():
 @pytest.mark.asyncio
 async def test_root_cause_for_test():
     """Root cause generation for a failed test."""
-    provider = FakeProvider(
-        responses=['{"root_cause": "Test failed due to wrong status code"}']
-    )
+    provider = FakeProvider(responses=['{"root_cause": "Test failed due to wrong status code"}'])
     gateway = LLMGateway(provider=provider, token_budget=10000)
 
     rc = await generate_root_cause_for_test(
@@ -45,9 +43,7 @@ async def test_root_cause_for_test():
 async def test_root_cause_for_finding():
     """Root cause generation for a security finding."""
     provider = FakeProvider(
-        responses=[
-            '{"root_cause": "Missing authentication check on protected endpoint"}'
-        ]
+        responses=['{"root_cause": "Missing authentication check on protected endpoint"}']
     )
     gateway = LLMGateway(provider=provider, token_budget=10000)
 
@@ -104,9 +100,7 @@ async def test_root_cause_invalid_output_dropped():
 @pytest.mark.asyncio
 async def test_root_cause_html_escaped():
     """Root cause text is HTML-escaped."""
-    provider = FakeProvider(
-        responses=['{"root_cause": "<script>alert(\\\"xss\\\")</script>"}']
-    )
+    provider = FakeProvider(responses=['{"root_cause": "<script>alert(\\"xss\\")</script>"}'])
     gateway = LLMGateway(provider=provider, token_budget=10000)
 
     rc = await generate_root_cause_for_test(

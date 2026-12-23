@@ -82,13 +82,15 @@ class FakeProvider(BaseLLMProvider):
         idx = min(self.call_count - 1, len(self.responses) - 1) if self.responses else 0
         content = self.responses[idx] if self.responses else "{}"
 
-        self.last_calls.append({
-            "system_prompt": system_prompt,
-            "user_prompt": user_prompt,
-            "schema": schema,
-            "timeout": timeout,
-            "max_retries": max_retries,
-        })
+        self.last_calls.append(
+            {
+                "system_prompt": system_prompt,
+                "user_prompt": user_prompt,
+                "schema": schema,
+                "timeout": timeout,
+                "max_retries": max_retries,
+            }
+        )
 
         # Estimate tokens (rough: 4 chars per token)
         input_tokens = len((system_prompt + user_prompt)) // 4
@@ -324,9 +326,7 @@ def redact_text(text: str) -> str:
     return text
 
 
-def validate_against_schema(
-    content: str, schema: dict[str, Any] | None
-) -> dict[str, Any] | None:
+def validate_against_schema(content: str, schema: dict[str, Any] | None) -> dict[str, Any] | None:
     """Validate LLM content against a JSON schema. Returns parsed dict or None."""
     if schema is None:
         return {"content": content}
@@ -343,9 +343,7 @@ def validate_against_schema(
     return parsed
 
 
-def _has_required_fields(
-    parsed: dict[str, Any], schema: dict[str, Any]
-) -> bool:
+def _has_required_fields(parsed: dict[str, Any], schema: dict[str, Any]) -> bool:
     required = schema.get("required", []) or []
     for field in required:
         if field not in parsed:
@@ -353,9 +351,7 @@ def _has_required_fields(
     return True
 
 
-def _check_property_types(
-    parsed: dict[str, Any], schema: dict[str, Any]
-) -> bool:
+def _check_property_types(parsed: dict[str, Any], schema: dict[str, Any]) -> bool:
     properties = schema.get("properties", {}) or {}
     for field, prop_schema in properties.items():
         if field in parsed:

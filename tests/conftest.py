@@ -77,6 +77,35 @@ async def session(engine) -> AsyncGenerator[AsyncSession, None]:
     async with async_session() as session:
         yield session
         await session.rollback()
+        # Clean up all data after each test to prevent cross-test contamination
+        from app.models import (
+            api_spec,
+            endpoint,
+            finding,
+            project,
+            run,
+            run_result,
+            suggestion,
+            test_case,
+            test_identity,
+            user,
+        )
+        from sqlalchemy import delete
+
+        for model in [
+            suggestion.Suggestion,
+            finding.Finding,
+            run_result.RunResult,
+            test_case.TestCase,
+            run.Run,
+            endpoint.Endpoint,
+            api_spec.ApiSpec,
+            project.Project,
+            test_identity.TestIdentity,
+            user.User,
+        ]:
+            await session.execute(delete(model))
+        await session.commit()
 
 
 @pytest.fixture

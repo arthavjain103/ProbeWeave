@@ -110,9 +110,7 @@ async def discovery_node(state: OrchestratorState) -> OrchestratorState:
     session_factory = get_session_factory()
 
     async with session_factory() as db:
-        endpoint_model = __import__(
-            "app.models.endpoint", fromlist=["Endpoint"]
-        ).Endpoint
+        endpoint_model = __import__("app.models.endpoint", fromlist=["Endpoint"]).Endpoint
 
         result = await db.execute(
             select(endpoint_model).where(endpoint_model.project_id == project_id)
@@ -256,9 +254,7 @@ async def security_checks_node(state: OrchestratorState) -> OrchestratorState:
 
     session_factory = get_session_factory()
     async with session_factory() as db:
-        result = await db.execute(
-            select(TestIdentity).where(TestIdentity.project_id == project_id)
-        )
+        result = await db.execute(select(TestIdentity).where(TestIdentity.project_id == project_id))
         identities = list(result.scalars().all())
     identity_dicts = [_identity_dict(i) for i in identities]
 
@@ -310,9 +306,7 @@ async def security_checks_node(state: OrchestratorState) -> OrchestratorState:
     return state
 
 
-async def _replay_candidate_orchestrator(
-    candidate: dict[str, Any], base_url: str
-) -> str:
+async def _replay_candidate_orchestrator(candidate: dict[str, Any], base_url: str) -> str:
     """Replay a candidate finding (same logic as API security scan)."""
     import httpx
 
@@ -477,9 +471,7 @@ async def root_cause_node(state: OrchestratorState) -> OrchestratorState:
     root_causes.update(finding_root)
 
     state["root_causes"] = root_causes
-    state["token_budget_used"] = (
-        gateway.used_tokens if hasattr(gateway, "used_tokens") else 0
-    )
+    state["token_budget_used"] = gateway.used_tokens if hasattr(gateway, "used_tokens") else 0
     logger.info("Root cause: %d explanations generated", len(root_causes))
     return state
 
@@ -498,13 +490,13 @@ def _get_gateway(settings: Any) -> LLMGateway:
     base_url = settings.llm_base_url
 
     if provider_name == "groq":
-        provider = __import__(
-            "app.core.llm_gateway", fromlist=["GroqProvider"]
-        ).GroqProvider(api_key=api_key, model=model, base_url=base_url)
+        provider = __import__("app.core.llm_gateway", fromlist=["GroqProvider"]).GroqProvider(
+            api_key=api_key, model=model, base_url=base_url
+        )
     elif provider_name == "openai":
-        provider = __import__(
-            "app.core.llm_gateway", fromlist=["OpenAIProvider"]
-        ).OpenAIProvider(api_key=api_key, model=model, base_url=base_url)
+        provider = __import__("app.core.llm_gateway", fromlist=["OpenAIProvider"]).OpenAIProvider(
+            api_key=api_key, model=model, base_url=base_url
+        )
     else:
         provider = FakeProvider()
 
