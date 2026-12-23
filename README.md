@@ -27,12 +27,13 @@ Manual API testing is slow, inconsistent, and easily overlooked. Teams ship endp
 ## How it works
 
 ```
-OpenAPI Spec Upload
-        ↓
-Parse endpoints → Generate test cases → Execute via HTTPX → Store results
-        ↓                              ↓
-Security checks ←────────────── Compare with previous run ←── Report
-                              (regression + replay verification)
+OpenAPI Spec / Postman Collection Upload
+        ↓  (Postman collections canonicalize to OpenAPI)
+Parse endpoints (+ security requirements) → Generate test cases → Execute via HTTPX → Store results
+        ↓                                  ↓
+Security checks ←──────────────── Compare with previous run ←── Report
+        ↑                                          (regression + replay verification)
+        └── RBAC: LLM proposes role-permission matrix → QA approves → dynamic probes execute
 ```
 
 ## Architecture
@@ -41,44 +42,58 @@ Security checks ←────────────── Compare with previ
 flowchart TD
     %% Users and external systems
     User((User / CI)):::external
+    Dashboard[React Dashboard<br/>+ Nginx /api proxy]:::api
     TargetAPI((Target API / Demo API)):::external
+    LLMProvider((LLM Provider<br/>OpenAI / Groq)):::external
     Postgres[(PostgreSQL)]:::db
     Redis[(Redis)]:::cache
 
     %% API Sentinel components
     API[FastAPI Application]:::api
-    
+
     subgraph API Layer
-        APIRoutes[API Routes<br/>Projects, Specs, Runs, Security, Report]
-        Auth[Auth & Security Middleware]
+        APIRoutes[API Routes<br/>Projects, Specs, Runs, Security, RBAC, Report]
+        Auth[Admin Auth &<br/>CSRF Middleware]
     end
 
     subgraph Services Layer
-        Parser[Spec Parser<br/>OpenAPI 3.0 JSON/YAML]
+        Parser[Spec Import<br/>OpenAPI 3.0 + Postman→OpenAPI]
         Generator[Test Generator<br/>Positive/Negative/Boundary]
         Runner[HTTPX Runner<br/>Safety Guardrails]
-        SecurityChecks[Security Checks<br/>Auth, BOLA, Authz, Headers]
+        SecurityChecks[Hardcoded Security Checks<br/>Auth, BOLA, Authz, Headers — demo/fallback]
+        Matrix[RBAC Matrix Service<br/>LLM proposes, QA approves]
+        DynChecks[Dynamic RBAC Checks<br/>Auth / Role / Ownership probes]
         Replay[Replay Verifier<br/>Confirmed / Flaky / Unconfirmed]
         Reporter[HTML Report Builder]
-        Orchestrator[LangGraph Orchestrator<br/>LLM Analysis]
+        Orchestrator[LangGraph Orchestrator<br/>LLM edge cases, triage, root cause]
     end
 
     subgraph Data Layer
-        Models[SQLAlchemy Models<br/>Projects, Endpoints, TestCases, Runs, Findings, Identities]
+        Models[SQLAlchemy Models<br/>Projects, Endpoints, TestCases, Runs, Findings, Identities, RBAC Plans]
         Alembic[Alembic Migrations]
     end
 
     %% Connections
+    User --> Dashboard
+    Dashboard -->|/api proxy| APIRoutes
     User -->|HTTP| APIRoutes
     APIRoutes --> Auth
     Auth --> Parser
+    APIRoutes --> Matrix
+    Matrix -.->|proposed matrix only| LLMProvider
+    User -.->|QA edits & approves| Matrix
+    Matrix -->|approved plan| DynChecks
     Parser --> Models
     Generator --> Models
     Runner --> TargetAPI
     Runner --> Models
     SecurityChecks --> TargetAPI
+    DynChecks --> TargetAPI
+    DynChecks --> Replay
+    SecurityChecks --> Replay
     Replay --> Models
     Reporter --> Models
+    Orchestrator -.->|LLM| LLMProvider
     Orchestrator -.->|LLM| Parser
     Orchestrator -.->|LLM| Runner
     Orchestrator -.->|LLM| SecurityChecks
@@ -96,18 +111,20 @@ flowchart TD
 
 | Layer | Responsibility |
 |-------|---------------|
-| **API Layer** | FastAPI routes, authentication, security middleware |
-| **Services Layer** | Spec parsing, test generation, HTTPX execution, security checks, replay verification, HTML reporting, optional LangGraph orchestration |
+| **Frontend** | React dashboard (landing page + login + projects/specs/runs/RBAC/findings/suggestions), served by Nginx which proxies `/api` to the backend |
+| **API Layer** | FastAPI routes, single-admin session auth + CSRF middleware |
+| **Services Layer** | Spec import (OpenAPI + Postman conversion), test generation, HTTPX execution, hardcoded demo security checks, dynamic RBAC checks from QA-approved matrices, replay verification, HTML reporting, optional LangGraph/LLM analysis |
 | **Data Layer** | SQLAlchemy 2.0 models, Alembic migrations, PostgreSQL storage, Redis caching |
 
 ### Data Flow
 
-1. **Spec Upload** — User uploads an OpenAPI 3.0 JSON/YAML file via `POST /projects/{id}/specs`
-2. **Parsing** — `SpecParser` extracts endpoints, parameters, request/response schemas
+1. **Spec Upload** — User uploads an OpenAPI 3.0 JSON/YAML file — or a Postman collection, canonicalized to OpenAPI — via `POST /projects/{id}/specs`
+2. **Parsing** — `SpecImporter` extracts endpoints, parameters, request/response schemas, and per-operation security requirements
 3. **Test Generation** — `TestGenerator` creates deterministic positive, negative, boundary, and response-check cases
 4. **Execution** — `Runner` executes tests via HTTPX with safety guardrails (allowlist, GET-only, timeouts, size caps)
-5. **Security Checks** — Optional auth, BOLA, function-level authorization, and header checks with replay verification
-6. **Reporting** — `Reporter` builds an HTML report with test results, security findings, and root cause analysis
+5. **Security Checks** — Hardcoded demo/fallback checks (auth, BOLA, function-level authorization, headers) with replay verification
+6. **RBAC Testing** — QA describes roles in natural language; the LLM *proposes* a role-permission matrix (unknowns stay unknown); QA edits and approves it; deterministic auth/role/ownership probes execute with each role's credentials and are replay-verified into findings (role, expected, actual)
+7. **Reporting** — `Reporter` builds an HTML report with test results, security findings, and root cause analysis; the dashboard shows runs, regressions, findings, and fix suggestions
 
 
 ## Quick start
