@@ -32,6 +32,7 @@ single-admin login; Phase 1–5 backend behavior is unchanged.
 - React 18 + Vite 6 + TypeScript (frontend, /frontend)
 - Tailwind CSS v4 (via @tailwindcss/vite), TanStack Query v5, react-router-dom v6
 - Inter Variable font (self-hosted via @fontsource-variable/inter)
+- page-mascot (MIT) — TV sprite mascot on the landing page preview corner (sheets in frontend/public/mascots/)
 - Nginx (frontend container; serves SPA and proxies /api to the backend)
 
 ## Folder layout

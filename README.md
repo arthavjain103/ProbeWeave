@@ -10,7 +10,7 @@ Manual API testing is slow, inconsistent, and easily overlooked. Teams ship endp
 
 | Capability | Description |
 |------------|-------------|
-| **Spec ingestion** | Upload OpenAPI 3.0 JSON/YAML; automatically parses endpoints, parameters, request/response schemas |
+| **Spec ingestion** | Upload OpenAPI 3.0 JSON/YAML or import a Postman collection; automatically parses endpoints, parameters, schemas, and security requirements |
 | **Deterministic test generation** | Positive, negative, boundary, and response-check test cases — no LLM required |
 | **Test execution** | Async HTTPX runner with safety guardrails (allowlist, GET-only by default, timeouts, response-size caps, concurrency limits) |
 | **Regression & run history** | Compare runs, classify tests (still passing/failing, newly failing, newly fixed, flaky), track pass rates and P95 response times |

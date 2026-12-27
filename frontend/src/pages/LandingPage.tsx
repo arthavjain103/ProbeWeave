@@ -1,7 +1,14 @@
+import { Mascot } from "page-mascot";
 import { Link } from "react-router-dom";
 
 import { useAuth } from "../auth/AuthProvider";
+import { AuroraText } from "@/components/ui/aurora-text";
+import { Dither } from "@/components/ui/dither";
+import { ScrollVelocityContainer, ScrollVelocityRow } from "@/components/ui/scroll-based-velocity";
+import { SmoothCursor } from "@/components/ui/smooth-cursor";
 import { Badge } from "../components/ui";
+import { ComparisonUseCases } from "../components/ComparisonUseCases";
+import { OpenApiExplainer } from "../components/OpenApiExplainer";
 
 const primaryCta =
   "inline-flex items-center justify-center rounded-md border border-accent bg-accent px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40";
@@ -82,6 +89,7 @@ export function LandingPage() {
           <nav aria-label="Landing" className="hidden items-center gap-5 text-sm text-ink-muted md:flex">
             <a href="#features" className="transition-colors hover:text-ink">Features</a>
             <a href="#how" className="transition-colors hover:text-ink">How it works</a>
+            <a href="#openapi" className="transition-colors hover:text-ink">OpenAPI YAML</a>
             <a href="#security" className="transition-colors hover:text-ink">Security</a>
           </nav>
           <div className="ml-auto flex items-center gap-2">
@@ -100,7 +108,7 @@ export function LandingPage() {
         <section className="pt-16 pb-14 text-center sm:pt-20">
           <Badge tone="blue">OpenAPI-driven API testing</Badge>
           <h1 className="mx-auto mt-5 max-w-3xl text-4xl leading-tight font-semibold tracking-tight text-ink sm:text-5xl">
-            Ship APIs with confidence, not crossed fingers.
+            Ship APIs with <AuroraText>confidence</AuroraText>, not crossed fingers.
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-ink-muted sm:text-lg">
             Upload your OpenAPI spec and API Sentinel generates deterministic tests, runs them
@@ -115,7 +123,16 @@ export function LandingPage() {
         </section>
 
         {/* Product preview */}
-        <section aria-label="Product preview" className="pb-16">
+        <section aria-label="Product preview" className="relative pb-16">
+          {/* TV mascot (page-mascot, MIT) — follows the cursor, boop it */}
+          <div className="absolute -top-12 right-24 z-10 hidden lg:right-40 lg:block">
+            <Mascot
+              directions="/mascots/tv-directions.webp"
+              reactions="/mascots/tv-reactions.webp"
+              size={112}
+              label="TV mascot"
+            />
+          </div>
           <div aria-hidden="true" className="overflow-hidden rounded-xl border border-border bg-surface shadow-sm">
             <div className="flex items-center gap-2 border-b border-border px-4 py-2.5">
               <span className="h-2.5 w-2.5 rounded-full bg-border-strong" />
@@ -174,6 +191,26 @@ export function LandingPage() {
           </p>
         </section>
 
+        {/* Scroll velocity strip */}
+        <section aria-hidden="true" className="relative overflow-hidden py-10">
+          <ScrollVelocityContainer className="text-2xl leading-[1.3] font-semibold tracking-tight text-ink/70 md:text-4xl">
+            <ScrollVelocityRow baseVelocity={1} direction={1}>
+              OpenAPI • Postman imports • RBAC testing • Replay-verified • Regression tracking •&nbsp;
+            </ScrollVelocityRow>
+            <ScrollVelocityRow baseVelocity={1} direction={-1}>
+              Deterministic tests • Safe execution • Human-approved fixes •&nbsp;
+            </ScrollVelocityRow>
+          </ScrollVelocityContainer>
+          <div
+            className="pointer-events-none absolute inset-y-0 left-0 w-1/4"
+            style={{ background: "linear-gradient(to right, #f8f7f4, transparent)" }}
+          />
+          <div
+            className="pointer-events-none absolute inset-y-0 right-0 w-1/4"
+            style={{ background: "linear-gradient(to left, #f8f7f4, transparent)" }}
+          />
+        </section>
+
         {/* Features */}
         <section id="features" className="scroll-mt-20 py-14">
           <h2 className="text-2xl font-semibold tracking-tight text-ink">Everything between spec and ship</h2>
@@ -190,6 +227,8 @@ export function LandingPage() {
             ))}
           </div>
         </section>
+
+        <ComparisonUseCases />
 
         {/* How it works */}
         <section id="how" className="scroll-mt-20 border-t border-border py-14">
@@ -212,6 +251,8 @@ export function LandingPage() {
             </pre>
           </div>
         </section>
+
+        <OpenApiExplainer />
 
         {/* Security */}
         <section id="security" className="scroll-mt-20 border-t border-border py-14">
@@ -237,15 +278,34 @@ export function LandingPage() {
 
         {/* CTA */}
         <section className="border-t border-border py-14">
-          <div className="rounded-xl border border-border bg-surface px-6 py-10 text-center">
-            <h2 className="text-xl font-semibold tracking-tight text-ink">Run your first suite in minutes</h2>
-            <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-ink-muted">
-              Create a project, upload your OpenAPI spec, and get a deterministic test suite with
-              an HTML report — locally, in one Docker command.
-            </p>
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-              <Link to={primaryHref} className={primaryCta}>{primaryLabel}</Link>
-              <a href="#features" className={secondaryCta}>Explore features</a>
+          <div className="relative isolate flex min-h-[360px] flex-col items-center justify-center overflow-hidden rounded-xl border border-border px-6 py-12 text-center select-none">
+            <Dither
+              pattern="horizon"
+              colors={["#EFF6FF", "#BFDBFE", "#60A5FA"]}
+              className="[--dither-low:#EFF6FF] [--dither-mid:#BFDBFE] [--dither-high:#60A5FA]"
+            />
+            <div className="relative z-10 flex flex-col items-center">
+              <h2 className="max-w-xl text-2xl font-semibold tracking-tight text-balance text-ink sm:text-3xl">
+                Run your first suite in <AuroraText>minutes</AuroraText>
+              </h2>
+              <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-balance text-ink-muted">
+                Create a project, upload your OpenAPI spec, and get a deterministic test suite with
+                an HTML report — locally, in one Docker command.
+              </p>
+              <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                <Link
+                  to={primaryHref}
+                  className="inline-flex h-9 items-center justify-center rounded-full bg-accent px-4 text-sm font-medium whitespace-nowrap text-white transition-colors hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 md:h-10 md:px-5"
+                >
+                  {primaryLabel}
+                </Link>
+                <a
+                  href="#features"
+                  className="inline-flex h-9 items-center justify-center rounded-full border border-border-strong bg-white/80 px-4 text-sm font-medium whitespace-nowrap text-ink backdrop-blur transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 md:h-10 md:px-5"
+                >
+                  Explore features
+                </a>
+              </div>
             </div>
           </div>
         </section>
@@ -257,11 +317,15 @@ export function LandingPage() {
           <span>OpenAPI-driven API testing, security checks, and regression tracking.</span>
           <nav aria-label="Footer" className="ml-auto flex gap-4">
             <a href="#features" className="hover:text-ink">Features</a>
+            <a href="#compare" className="hover:text-ink">Why us</a>
+            <a href="#use-cases" className="hover:text-ink">Use cases</a>
             <a href="#security" className="hover:text-ink">Security</a>
             <Link to="/login" className="hover:text-ink">Sign in</Link>
           </nav>
         </div>
       </footer>
+
+      <SmoothCursor />
     </div>
   );
 }
