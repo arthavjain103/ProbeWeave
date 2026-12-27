@@ -13,6 +13,7 @@ from sqlalchemy import select
 from app.core.config import get_settings
 from app.core.database import get_session_factory
 from app.core.security import require_host_allowed
+from app.models.finding import Finding
 from app.models.project import Project
 from app.models.run import Run
 from app.models.run_result import RunResult
@@ -53,6 +54,14 @@ async def run_sentinel(
 
             passed, failed = await _store_results(session, run, results)
 
+            findings_result = await session.execute(
+                select(Finding).where(
+                    Finding.project_id == project.id,
+                    Finding.status == "confirmed",
+                )
+            )
+            confirmed_findings = list(findings_result.scalars().all())
+
             gate = QualityGate()
             gate_result = await gate.evaluate(
                 run_total=len(results) if results else 0,
@@ -61,7 +70,14 @@ async def run_sentinel(
                 baseline_total=0,
                 baseline_passed=0,
                 baseline_failed=0,
-                confirmed_findings=[],
+                confirmed_findings=[
+                    {
+                        "severity": finding.severity,
+                        "category": finding.category,
+                        "endpoint": finding.endpoint,
+                    }
+                    for finding in confirmed_findings
+                ],
                 fail_on_severity=fail_on,
             )
 
@@ -221,13 +237,13 @@ async def _store_results(
         session.add(
             RunResult(
                 run_id=run.id,
-                test_case_id=tc.id if hasattr(tc, "id") else 0,
-                category=tc["category"],
-                description=tc["description"],
+                test_case_id=tc.id,
+                category=tc.category,
+                description=tc.description,
                 passed=result.get("passed", False),
-                expected_status=tc["expected_status"],
+                expected_status=tc.expected_status,
                 actual_status=result.get("actual_status"),
-                expected_schema=tc.get("expected_schema"),
+                expected_schema=tc.expected_schema,
                 actual_body=result.get("actual_body"),
                 response_time_ms=result.get("response_time_ms"),
                 error_details=result.get("error_details"),

@@ -9,17 +9,18 @@ from sqlalchemy import select
 
 
 @pytest.mark.asyncio
-async def test_regress_run_reuses_stored_test_cases(async_client, session):
+async def test_regress_run_reuses_stored_test_cases(async_client, session, endpoint_factory):
     """Re-running stored test cases should not regenerate them."""
     project = Project(name="Regress Project", base_url="http://localhost")
     session.add(project)
     await session.commit()
     await session.refresh(project)
 
+    endpoint = await endpoint_factory(project.id, "/hello")
     # Create a test case directly
     tc = TestCase(
         project_id=project.id,
-        endpoint_id=0,  # no real endpoint needed for unit test of regress
+        endpoint_id=endpoint.id,
         category="positive",
         description="GET /hello — valid request",
         request_data={"method": "GET", "path": "/hello", "query": {}, "headers": {}, "body": None},
@@ -41,7 +42,7 @@ async def test_regress_run_reuses_stored_test_cases(async_client, session):
 
 
 @pytest.mark.asyncio
-async def test_regression_classification(async_client, session):
+async def test_regression_classification(async_client, session, endpoint_factory):
     """Compare two runs: classify tests as still passing/failing, newly failing,
     newly fixed, new, removed, or flaky."""
     project = Project(name="Classify Project", base_url="http://localhost")
@@ -50,9 +51,10 @@ async def test_regression_classification(async_client, session):
     await session.refresh(project)
 
     # Create test cases
+    endpoints = [await endpoint_factory(project.id, path) for path in ("/a", "/b", "/c")]
     tc1 = TestCase(
         project_id=project.id,
-        endpoint_id=0,
+        endpoint_id=endpoints[0].id,
         category="positive",
         description="Test A — still passing",
         request_data={"method": "GET", "path": "/a", "query": {}, "headers": {}, "body": None},
@@ -61,7 +63,7 @@ async def test_regression_classification(async_client, session):
     )
     tc2 = TestCase(
         project_id=project.id,
-        endpoint_id=0,
+        endpoint_id=endpoints[1].id,
         category="negative",
         description="Test B — newly failing",
         request_data={"method": "GET", "path": "/b", "query": {}, "headers": {}, "body": None},
@@ -70,7 +72,7 @@ async def test_regression_classification(async_client, session):
     )
     tc3 = TestCase(
         project_id=project.id,
-        endpoint_id=0,
+        endpoint_id=endpoints[2].id,
         category="positive",
         description="Test C — newly fixed",
         request_data={"method": "GET", "path": "/c", "query": {}, "headers": {}, "body": None},
@@ -175,16 +177,17 @@ async def test_regression_classification(async_client, session):
 
 
 @pytest.mark.asyncio
-async def test_flaky_detection(async_client, session):
+async def test_flaky_detection(async_client, session, endpoint_factory):
     """A test that flips between two immediate retries is marked flaky."""
     project = Project(name="Flaky Project", base_url="http://localhost")
     session.add(project)
     await session.commit()
     await session.refresh(project)
 
+    endpoint = await endpoint_factory(project.id, "/flaky")
     tc = TestCase(
         project_id=project.id,
-        endpoint_id=0,
+        endpoint_id=endpoint.id,
         category="positive",
         description="Flaky test",
         request_data={"method": "GET", "path": "/flaky", "query": {}, "headers": {}, "body": None},

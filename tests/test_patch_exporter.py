@@ -74,17 +74,28 @@ async def test_export_proposed_suggestion_raises(temp_patch_dir):
 
 
 @pytest.mark.asyncio
-async def test_patch_path_traversal_blocked(temp_patch_dir):
-    """Patch export must not allow path traversal."""
+async def test_suggested_filename_path_traversal_is_sanitized(temp_patch_dir):
+    """A suggested filename containing traversal is sanitized inside the output directory."""
     exporter = PatchExporter(output_dir=temp_patch_dir)
 
-    with pytest.raises(ValueError, match="traversal|outside|unsafe"):
-        await exporter.export(
-            suggestion_id=1,
-            fix_diff="diff",
-            status="approved",
-            suggested_filename="../../../etc/passwd.patch",
-        )
+    fix_diff = """--- a/app/main.py
++++ b/app/main.py
+@@ -1 +1 @@
+-old
++new
+"""
+
+    result = await exporter.export(
+        suggestion_id=1,
+        fix_diff=fix_diff,
+        status="approved",
+        suggested_filename="../../../etc/passwd.patch",
+    )
+
+    patch_path = Path(result["patch_path"])
+    assert patch_path.parent == temp_patch_dir
+    assert patch_path.name == "etc_passwd.patch"
+    assert patch_path.exists()
 
 
 @pytest.mark.asyncio
@@ -138,7 +149,7 @@ async def test_patch_format_validation(temp_patch_dir):
     """Invalid patch format is rejected."""
     exporter = PatchExporter(output_dir=temp_patch_dir)
 
-    with pytest.raises(ValueError, match="invalid|malformed"):
+    with pytest.raises(ValueError, match="Invalid patch format"):
         await exporter.export(
             suggestion_id=1,
             fix_diff="this is not a valid unified diff",

@@ -33,15 +33,16 @@ paths:
 
 
 @pytest.mark.asyncio
-async def test_run_detail_and_results(async_client, session):
+async def test_run_detail_and_results(async_client, session, endpoint_factory):
     project = Project(name="Run Project", base_url="http://localhost")
     session.add(project)
     await session.commit()
     await session.refresh(project)
 
+    endpoint = await endpoint_factory(project.id, "/hello")
     tc = TestCase(
         project_id=project.id,
-        endpoint_id=0,
+        endpoint_id=endpoint.id,
         category="positive",
         description="GET /hello — valid request",
         request_data={"method": "GET", "path": "/hello"},
@@ -149,16 +150,17 @@ async def test_project_runs_filter_and_pagination(async_client, session):
 
 
 @pytest.mark.asyncio
-async def test_regression_compare_dashboard(async_client, session):
+async def test_regression_compare_dashboard(async_client, session, endpoint_factory):
     """Regression results are visible through the compare endpoint."""
     project = Project(name="Compare Project", base_url="http://localhost")
     session.add(project)
     await session.commit()
     await session.refresh(project)
 
+    endpoint = await endpoint_factory(project.id, "/a")
     tc = TestCase(
         project_id=project.id,
-        endpoint_id=0,
+        endpoint_id=endpoint.id,
         category="positive",
         description="GET /a",
         request_data={"method": "GET", "path": "/a"},

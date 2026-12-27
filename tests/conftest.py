@@ -5,7 +5,6 @@ running PostgreSQL. Set DATABASE_URL to a real Postgres to test against
 PostgreSQL instead.
 """
 
-import asyncio
 import os
 from typing import AsyncGenerator
 
@@ -49,13 +48,6 @@ _Settings.model_config["env_file"] = ""
 os.environ.setdefault("ADMIN_PASSWORD", "test-admin-password")
 os.environ.setdefault("SESSION_SECRET", "test-session-secret-for-tests-only")
 os.environ.setdefault("ENCRYPTION_KEY", "")
-
-
-@pytest.fixture(scope="session")
-def event_loop():
-    loop = asyncio.new_event_loop()
-    yield loop
-    loop.close()
 
 
 @pytest.fixture(scope="session")
@@ -124,12 +116,36 @@ async def session(engine) -> AsyncGenerator[AsyncSession, None]:
             run.Run,
             endpoint.Endpoint,
             api_spec.ApiSpec,
-            project.Project,
             test_identity.TestIdentity,
+            project.Project,
             user.User,
         ]:
             await session.execute(delete(model))
         await session.commit()
+
+
+@pytest.fixture
+def endpoint_factory(session):
+    """Create a persisted endpoint for tests that add test cases directly."""
+    from app.models.api_spec import ApiSpec
+    from app.models.endpoint import Endpoint
+
+    async def create(project_id: int, path: str = "/test") -> Endpoint:
+        spec_row = ApiSpec(project_id=project_id, filename="test.yaml", content="{}")
+        session.add(spec_row)
+        await session.flush()
+
+        endpoint_row = Endpoint(
+            project_id=project_id,
+            spec_id=spec_row.id,
+            method="GET",
+            path=path,
+        )
+        session.add(endpoint_row)
+        await session.flush()
+        return endpoint_row
+
+    return create
 
 
 TEST_ADMIN_PASSWORD = "test-admin-password"

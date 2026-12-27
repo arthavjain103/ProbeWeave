@@ -312,6 +312,13 @@ def redact_text(text: str) -> str:
         return ""
     # Redact bearer tokens
     text = re.sub(r"Bearer\s+[A-Za-z0-9\-\._~+/]+=*", "Bearer [REDACTED]", text)
+    # Redact API keys assigned with an equals sign, including quoted values.
+    text = re.sub(
+        r"""((?:api[_-]?key|apikey)\s*=\s*["']?)[A-Za-z0-9\-\._~+/]+(["']?)""",
+        r"\1[REDACTED]\2",
+        text,
+        flags=re.IGNORECASE,
+    )
     # Redact API key patterns
     text = re.sub(
         r'(api[_-]?key|apikey)[\'"\\s:]+[A-Za-z0-9\-\._~+/]+',

@@ -2,6 +2,7 @@
 
 import os
 import tempfile
+from unittest.mock import AsyncMock
 
 import pytest
 from app.cli.run import run_sentinel
@@ -90,7 +91,7 @@ async def test_cli_run_fail_on_confirmed_finding(session):
 
 
 @pytest.mark.asyncio
-async def test_cli_regression_zero_llm_calls(session):
+async def test_cli_regression_zero_llm_calls(session, endpoint_factory, monkeypatch):
     """CLI regression mode makes zero LLM calls."""
     import app.core.config as cfg
 
@@ -100,12 +101,15 @@ async def test_cli_regression_zero_llm_calls(session):
     os.environ["LLM_ENABLED"] = "true"
     os.environ["LLM_PROVIDER"] = "fake"
     get_settings()
+    run_test_suite = AsyncMock(return_value=[{"passed": True, "actual_status": 200}])
+    monkeypatch.setattr("app.cli.run.run_test_suite", run_test_suite)
 
     project = Project(name="CLI Regress Project", base_url="http://localhost", authorized=True)
     session.add(project)
     await session.commit()
     await session.refresh(project)
 
+    endpoint = await endpoint_factory(project.id)
     run = Run(project_id=project.id, status="completed", total=1, passed=1, failed=0)
     session.add(run)
     await session.commit()
@@ -113,7 +117,7 @@ async def test_cli_regression_zero_llm_calls(session):
 
     tc = TestCase(
         project_id=project.id,
-        endpoint_id=0,
+        endpoint_id=endpoint.id,
         category="positive",
         description="GET /test",
         request_data={"method": "GET", "path": "/test"},
@@ -144,6 +148,8 @@ async def test_cli_regression_zero_llm_calls(session):
     )
 
     assert exit_code == 0
+    run_test_suite.assert_awaited_once()
+    assert run_test_suite.await_args.kwargs["test_cases"][0]["description"] == "GET /test"
 
     os.environ.pop("LLM_ENABLED", None)
     os.environ.pop("LLM_PROVIDER", None)

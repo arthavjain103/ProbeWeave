@@ -3,13 +3,10 @@
 import os
 
 import pytest
-from app.core.config import get_settings
-from app.core.database import Base
 from app.core.llm_gateway import FakeProvider, LLMGateway
 from app.demo.main import app as demo_app
 from app.services.langgraph_orchestrator import LangGraphOrchestrator
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy.ext.asyncio import create_async_engine
 
 
 @pytest.fixture
@@ -28,16 +25,6 @@ async def test_graph_first_run_on_demo_api(demo_client, session):
     cfg.get_settings.cache_clear()
     os.environ["LLM_ENABLED"] = "false"
     os.environ["ALLOW_NON_GET_METHODS"] = "true"
-    settings = get_settings()
-
-    eng = create_async_engine(settings.database_url, echo=False)
-    async with eng.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-
-    import app.core.database as db_mod
-
-    db_mod._engine = eng
-    db_mod._session_factory = None
 
     # Create project
     from app.models.project import Project
@@ -57,14 +44,6 @@ async def test_graph_first_run_on_demo_api(demo_client, session):
     assert result is not None
     assert "execution_results" in result or "error" not in result
 
-    await eng.dispose()
-
-    # Restore module-level engine so other tests can create their own
-    import app.core.database as db_mod
-
-    db_mod._engine = None
-    db_mod._session_factory = None
-
     # Restore env
     os.environ.pop("LLM_ENABLED", None)
     os.environ.pop("ALLOW_NON_GET_METHODS", None)
@@ -79,16 +58,6 @@ async def test_graph_regression_zero_llm_calls(session):
     cfg.get_settings.cache_clear()
     os.environ["LLM_ENABLED"] = "true"
     os.environ["LLM_PROVIDER"] = "fake"
-    settings = get_settings()
-
-    eng = create_async_engine(settings.database_url, echo=False)
-    async with eng.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-
-    import app.core.database as db_mod
-
-    db_mod._engine = eng
-    db_mod._session_factory = None
 
     from app.models.project import Project
 
@@ -110,14 +79,6 @@ async def test_graph_regression_zero_llm_calls(session):
     # Regression should make zero LLM calls
     assert provider.call_count == 0
 
-    await eng.dispose()
-
-    # Restore module-level engine so other tests can create their own
-    import app.core.database as db_mod
-
-    db_mod._engine = None
-    db_mod._session_factory = None
-
     os.environ.pop("LLM_ENABLED", None)
     cfg.get_settings.cache_clear()
 
@@ -131,16 +92,6 @@ async def test_graph_budget_exhaustion_preserves_partial(session):
     os.environ["LLM_ENABLED"] = "true"
     os.environ["LLM_PROVIDER"] = "fake"
     os.environ["LLM_TOKEN_BUDGET"] = "10"  # Very small budget
-    settings = get_settings()
-
-    eng = create_async_engine(settings.database_url, echo=False)
-    async with eng.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-
-    import app.core.database as db_mod
-
-    db_mod._engine = eng
-    db_mod._session_factory = None
 
     from app.models.project import Project
 
@@ -158,14 +109,6 @@ async def test_graph_budget_exhaustion_preserves_partial(session):
 
     assert result is not None
 
-    await eng.dispose()
-
-    # Restore module-level engine so other tests can create their own
-    import app.core.database as db_mod
-
-    db_mod._engine = None
-    db_mod._session_factory = None
-
     os.environ.pop("LLM_ENABLED", None)
     os.environ.pop("LLM_TOKEN_BUDGET", None)
     cfg.get_settings.cache_clear()
@@ -178,16 +121,6 @@ async def test_graph_prompt_injection_immunity(session):
 
     cfg.get_settings.cache_clear()
     os.environ["LLM_ENABLED"] = "false"
-    settings = get_settings()
-
-    eng = create_async_engine(settings.database_url, echo=False)
-    async with eng.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-
-    import app.core.database as db_mod
-
-    db_mod._engine = eng
-    db_mod._session_factory = None
 
     from app.models.project import Project
 
@@ -203,14 +136,6 @@ async def test_graph_prompt_injection_immunity(session):
     )
 
     assert result is not None
-
-    await eng.dispose()
-
-    # Restore module-level engine so other tests can create their own
-    import app.core.database as db_mod
-
-    db_mod._engine = None
-    db_mod._session_factory = None
 
     os.environ.pop("LLM_ENABLED", None)
     cfg.get_settings.cache_clear()

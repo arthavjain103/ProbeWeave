@@ -122,8 +122,13 @@ async def test_fix_suggestion_invalid_llm_output_dropped():
 
 
 @pytest.mark.asyncio
-async def test_fix_suggestion_redacts_credentials():
+async def test_fix_suggestion_redacts_credentials(monkeypatch):
     """Credentials in code context are redacted before LLM call."""
+    import app.core.config as cfg
+
+    monkeypatch.setenv("LLM_ENABLED", "true")
+    cfg.get_settings.cache_clear()
+
     provider = FakeProvider(
         responses=[json.dumps({"explanation": "Fix applied", "fix_diff": "diff"})]
     )
@@ -145,3 +150,4 @@ async def test_fix_suggestion_redacts_credentials():
     user_prompt = last_call["user_prompt"]
     assert "sk-live-1234567890abcdef" not in user_prompt
     assert "[REDACTED]" in user_prompt
+    cfg.get_settings.cache_clear()
